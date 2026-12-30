@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js';
-import { fetchChannelPage, fetchForwardCredit } from './api.js';
-import * as U from './utils.js';
-import * as I from './insights.js';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js';
-import { toCsv, downloadTextFile } from './csv.js';
+} from './store.js?v=3';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=3';
+import * as U from './utils.js?v=3';
+import * as I from './insights.js?v=3';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=3';
+import { toCsv, downloadTextFile } from './csv.js?v=3';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -54,25 +54,49 @@ function blankRuntime() {
 /* Start-up and persistence                                            */
 /* ------------------------------------------------------------------ */
 
+function renderBootFailure() {
+  appEl.innerHTML = `<div class="boot-splash is-error" role="alert">
+    <span class="boot-word">TRAWL</span>
+    <span class="boot-copy">Trawl could not open the reading desk. Reload to try again.</span>
+    <button class="boot-reload" type="button" id="bootReload">Reload Trawl</button>
+  </div>`;
+  document.getElementById('bootReload')?.addEventListener('click', () => location.reload());
+}
+
 async function boot() {
+  let init = null;
   try {
-    const init = await initPersistence();
+    init = await initPersistence();
     storageInfo = init.info;
     let parsed = null;
     if (init.raw) {
       try { parsed = JSON.parse(init.raw); } catch { parsed = null; }
     }
     state = normalizeState(parsed) || freshState();
-    await saveState(state);
-    storageInfo = publicInfo();
   } catch (error) {
     console.error('Trawl failed to start', error);
-    storageInfo = { kind: 'memory', label: 'Not saved after closing', description: '', persistent: false };
+    storageInfo = { kind: 'memory', label: 'Not saved', description: 'Trawl could not load its saved workspace. Reload to try again.', persistent: false };
     state = freshState();
   }
-  bindEvents();
-  runtime = blankRuntime();
-  renderApp();
+
+  // Draw the app before any save attempt. A slow or blocked write must never
+  // hold the reader on the boot splash.
+  try {
+    bindEvents();
+    runtime = blankRuntime();
+    renderApp();
+  } catch (error) {
+    console.error('Trawl failed to render', error);
+    renderBootFailure();
+    return;
+  }
+
+  // A healthy backend with no saved workspace yet gets the starter list.
+  // If the initial read failed, writes stay disabled until reload so a fresh
+  // fallback state cannot overwrite an existing saved workspace.
+  if (init?.info?.persistent && !init.raw) {
+    saveState(state).then(updateStorageInfo).catch(() => {});
+  }
 }
 
 function updateStorageInfo(info) {

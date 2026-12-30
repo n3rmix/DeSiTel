@@ -6,10 +6,13 @@
   <meta name="theme-color" content="#12211F">
   <meta name="description" content="Trawl is an unofficial reader and watchlist for public Telegram channels. Fetch on demand, spot trends, search saved posts, and keep your lists in one workspace.">
   <meta name="color-scheme" content="light">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>Trawl — Telegram Reader &amp; Watchlist</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312211F'/%3E%3Cpath d='M17 19h30v8H36.5v21h-9V27H17z' fill='%23FFF8EB'/%3E%3Ccircle cx='49' cy='48' r='4' fill='%23EC5B36'/%3E%3C/svg%3E">
   <link rel="preload" href="./assets/fonts/cabinet-grotesk-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=3">
   <script>
     // deploy_website rewrites this placeholder to the hosted helper proxy.
     window.__API_BASE__ = '__PORT_5000__';
@@ -29,6 +32,36 @@
   <noscript>
     <div class="noscript-card">Trawl needs JavaScript to read public Telegram pages and save your lists. Enable JavaScript and reload.</div>
   </noscript>
-  <script type="module" src="./app.js"></script>
+  <script>
+    // If the module graph fails to load or boot stalls, replace the endless
+    // spinner with a readable message and a reload control.
+    (function () {
+      function bootProblem(message) {
+        var splash = document.querySelector('.boot-splash');
+        if (!splash || document.getElementById('bootReload')) return;
+        splash.classList.add('is-error');
+        var copy = splash.querySelector('.boot-copy');
+        if (copy) copy.textContent = message;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.id = 'bootReload';
+        button.className = 'boot-reload';
+        button.textContent = 'Reload Trawl';
+        button.addEventListener('click', function () { location.reload(); });
+        splash.appendChild(button);
+      }
+      window.addEventListener('error', function (event) {
+        if (event.target && event.target.tagName === 'SCRIPT') {
+          bootProblem('Trawl could not load its app files. Check the connection and reload.');
+        }
+      }, true);
+      setTimeout(function () {
+        if (document.querySelector('.boot-splash')) {
+          bootProblem('Trawl is taking longer than expected. Reload to try again.');
+        }
+      }, 7000);
+    })();
+  </script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>

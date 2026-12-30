@@ -187,6 +187,36 @@ button:disabled {
 .boot-copy {
   font-size: 13px;
   color: rgba(245, 240, 229, 0.62);
+  text-align: center;
+  max-width: 460px;
+  padding: 0 20px;
+  line-height: 1.55;
+}
+
+.boot-splash.is-error .spinner {
+  display: none;
+}
+
+.boot-reload {
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff8eb;
+  color: #12211f;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.boot-reload:hover {
+  background: #ffffff;
+}
+
+.boot-reload:focus-visible {
+  outline: 2px solid #ff7a4f;
+  outline-offset: 3px;
 }
 
 .noscript-card {

@@ -27,7 +27,7 @@ try {
   API_BASE = '__UNCONFIGURED__';
 }
 
-async function request(path, { method = 'GET', body = null } = {}) {
+async function request(path, { method = 'GET', body = null, timeoutMs = 20000 } = {}) {
   if (API_BASE === '__UNCONFIGURED__') {
     throw new ApiError('Trawl is not connected to its backend. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
   }
@@ -41,11 +41,19 @@ async function request(path, { method = 'GET', body = null } = {}) {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(body);
   }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  options.signal = controller.signal;
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, options);
-  } catch {
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new ApiError('Trawl’s backend took too long to answer. Check the connection and reload.', { code: 'timeout', status: 0 });
+    }
     throw new ApiError('Trawl’s backend could not be reached. Check the connection and try again.', { code: 'network_error' });
+  } finally {
+    clearTimeout(timer);
   }
   let data = null;
   try {
@@ -72,15 +80,15 @@ export function fetchForwardCredit(handle, messageId) {
 }
 
 export function loadAppState() {
-  return request('/api/state');
+  return request('/api/state', { timeoutMs: 3500 });
 }
 
 export function saveAppState(state) {
-  return request('/api/state', { method: 'PUT', body: { state } });
+  return request('/api/state', { method: 'PUT', body: { state }, timeoutMs: 10000 });
 }
 
 export function clearAppState() {
-  return request('/api/state', { method: 'DELETE' });
+  return request('/api/state', { method: 'DELETE', timeoutMs: 6000 });
 }
 
 export function healthCheck() {
