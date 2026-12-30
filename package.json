@@ -1,0 +1,17 @@
+{
+  "name": "trawl",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trawl — a local-first reader and watchlist for public Telegram channels.",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "express": "^4.21.2",
+    "sanitize-html": "^2.14.0"
+  }
+}
