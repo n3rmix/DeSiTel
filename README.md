@@ -10,6 +10,19 @@ npm start
 # open http://localhost:5000
 ```
 
+## Run in the background
+
+```bash
+./start.sh   # start on http://localhost:5000
+./stop.sh    # stop the background server
+```
+
+`start.sh` detaches the Node process, writes its PID to `.run/desitel.pid`, appends output to `logs/desitel.log`, and waits for `/api/health` before reporting success. `stop.sh` sends `SIGTERM`, waits up to 10 seconds and falls back to `SIGKILL` if needed. Both `.run/` and `logs/` are ignored by git.
+
+Set `PORT=8080` before `./start.sh` to use another port. `DESITEL_PID_FILE` and `DESITEL_LOG_FILE` override the PID and log locations for both scripts; `DESITEL_DATA_FILE` overrides the workspace file.
+
+## API
+
 The Express backend in `server/index.js` serves the static frontend in `site/` and these JSON endpoints:
 
 - `GET /api/channel/:username?before=<messageId>` reads and parses one public preview page.
