@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js?v=4';
-import { fetchChannelPage, fetchForwardCredit } from './api.js?v=4';
-import * as U from './utils.js?v=4';
-import * as I from './insights.js?v=4';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=4';
-import { toCsv, downloadTextFile } from './csv.js?v=4';
+} from './store.js?v=5';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=5';
+import * as U from './utils.js?v=5';
+import * as I from './insights.js?v=5';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=5';
+import { toCsv, downloadTextFile } from './csv.js?v=5';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -1818,7 +1818,7 @@ async function handleRestoreFile(input) {
     if (file.size > STORAGE_BACKUP_MAX_BYTES) throw new Error('too large');
     const text = await file.text();
     const parsed = JSON.parse(text);
-    const raw = parsed && parsed.app === 'desitel' && parsed.state ? parsed.state : parsed;
+    const raw = parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.state && typeof parsed.state === 'object' ? parsed.state : parsed;
     const normalized = normalizeState(raw);
     if (!normalized) throw new Error('invalid backup');
     normalized.ui.view = 'feed';

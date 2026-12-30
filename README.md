@@ -35,7 +35,7 @@ Telegram fetches happen only when you press **Get new posts**, look up hidden fo
 - **Search** scans loaded posts in the browser, oldest first. Short tokens match whole words; longer tokens can match inside words. Every word must match.
 - **Suggested** groups forward credits already saved from the list, and can check recent hidden forward credits on demand. Only sources Telegram exposes or confirms are counted.
 - **Archive** opens `archive.ph` in a new tab with the post URL. archive.ph may ask for a human check; DeSiTel records only that you asked to archive the post and when.
-- **Backup** downloads every list, post, channel detail and archive mark as JSON. Restore reads the file in the browser and replaces the saved workspace.
+- **Backup** downloads every list, post, channel detail and archive mark as JSON. Restore reads the file in the browser and replaces the saved workspace. Backups exported before the rename are still accepted.
 
 ## Data backend
 
