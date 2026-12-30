@@ -1,12 +1,12 @@
-import { loadAppState, saveAppState, clearAppState } from './api.js?v=3';
-import { normalizeState } from './schema.js?v=3';
+import { loadAppState, saveAppState, clearAppState } from './api.js?v=4';
+import { normalizeState } from './schema.js?v=4';
 
-export { STARTER_CHANNELS, freshState, normalizeState } from './schema.js?v=3';
+export { STARTER_CHANNELS, freshState, normalizeState } from './schema.js?v=4';
 
 const BACKEND_INFO = {
   kind: 'backend',
   label: 'Saved to backend',
-  description: 'Lists, posts and archive marks are saved on this Trawl backend. Any tab or browser pointed at this app sees the same workspace.',
+  description: 'Lists, posts and archive marks are saved on this DeSiTel backend. Any tab or browser pointed at this app sees the same workspace.',
   persistent: true,
 };
 
@@ -21,7 +21,7 @@ function unavailableInfo(error) {
     label: 'Backend not saving',
     description: error?.message
       ? `${error.message} Changes stay in this tab until the backend is reachable again.`
-      : 'Trawl cannot reach its backend, so changes stay in this tab only.',
+      : 'DeSiTel cannot reach its backend, so changes stay in this tab only.',
     persistent: false,
   };
 }

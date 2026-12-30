@@ -14,7 +14,7 @@ function resolveApiBase() {
   const unresolved = typeof raw === 'string' && raw.startsWith('__PORT_');
   const local = typeof location === 'undefined' || LOCAL_HOSTS.has(location.hostname) || location.protocol === 'file:';
   if (unresolved && !local) {
-    throw new ApiError('Trawl is not connected to its backend yet. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
+    throw new ApiError('DeSiTel is not connected to its backend yet. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
   }
   if (unresolved) return '';
   return String(raw || '').replace(/\/+$/, '');
@@ -29,7 +29,7 @@ try {
 
 async function request(path, { method = 'GET', body = null, timeoutMs = 20000 } = {}) {
   if (API_BASE === '__UNCONFIGURED__') {
-    throw new ApiError('Trawl is not connected to its backend. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
+    throw new ApiError('DeSiTel is not connected to its backend. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
   }
   const options = {
     method,
@@ -49,9 +49,9 @@ async function request(path, { method = 'GET', body = null, timeoutMs = 20000 } 
     response = await fetch(`${API_BASE}${path}`, options);
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new ApiError('Trawl’s backend took too long to answer. Check the connection and reload.', { code: 'timeout', status: 0 });
+      throw new ApiError('DeSiTel’s backend took too long to answer. Check the connection and reload.', { code: 'timeout', status: 0 });
     }
-    throw new ApiError('Trawl’s backend could not be reached. Check the connection and try again.', { code: 'network_error' });
+    throw new ApiError('DeSiTel’s backend could not be reached. Check the connection and try again.', { code: 'network_error' });
   } finally {
     clearTimeout(timer);
   }
@@ -62,7 +62,7 @@ async function request(path, { method = 'GET', body = null, timeoutMs = 20000 } 
     data = null;
   }
   if (!response.ok || !data || data.ok === false) {
-    throw new ApiError(data?.message || `Trawl’s backend answered with status ${response.status}.`, {
+    throw new ApiError(data?.message || `DeSiTel’s backend answered with status ${response.status}.`, {
       code: data?.error || 'request_failed',
       status: response.status,
     });

@@ -1,9 +1,9 @@
 {
-  "name": "trawl",
+  "name": "desitel",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Trawl — a backend-backed reader and watchlist for public Telegram channels.",
+  "description": "DeSiTel (DeSinformation Telegram) — a backend-backed reader and watchlist for public Telegram channels.",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node server/index.js",

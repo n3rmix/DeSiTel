@@ -7,7 +7,7 @@ import { createStateStore } from '../server/state-store.js';
 import { freshState } from '../site/schema.js';
 
 test('state store persists, serializes and clears one workspace', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'trawl-store-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'desitel-store-'));
   const file = path.join(dir, 'state.json');
   const store = createStateStore(file);
   try {
@@ -38,9 +38,9 @@ test('state store persists, serializes and clears one workspace', async () => {
 });
 
 test('state API saves a workspace, rejects bad input and survives a restart', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'trawl-api-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'desitel-api-'));
   const file = path.join(dir, 'state.json');
-  process.env.TRAWL_DATA_FILE = file;
+  process.env.DESITEL_DATA_FILE = file;
   const mod = await import(`../server/index.js?test=${Date.now()}`);
   const server = await new Promise((resolve) => {
     const listening = mod.app.listen(0, '127.0.0.1', () => resolve(listening));
@@ -103,7 +103,7 @@ test('state API saves a workspace, rejects bad input and survives a restart', as
     assert.equal(afterClear.state, null);
   } finally {
     await new Promise((resolve) => server.close(resolve));
-    delete process.env.TRAWL_DATA_FILE;
+    delete process.env.DESITEL_DATA_FILE;
     await rm(dir, { recursive: true, force: true });
   }
 });

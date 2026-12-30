@@ -1,6 +1,6 @@
-# Trawl — Telegram Reader & WatchList
+# DeSiTel — DeSinformation Telegram Reader & WatchList
 
-Trawl is an unofficial reader and watchlist for public Telegram channels. Paste the channels you want to follow, choose how far back to look, and press **Get new posts**. Trawl reads the public preview pages at `t.me/s/<channel>` and saves the posts, lists and archive marks in a backend workspace, so they survive reloads and show up in any tab or browser pointed at the same backend. No account is needed.
+DeSiTel (short for **DeSinformation Telegram**) is an unofficial reader and watchlist for public Telegram channels. Paste the channels you want to follow, choose how far back to look, and press **Get new posts**. DeSiTel reads the public preview pages at `t.me/s/<channel>` and saves the posts, lists and archive marks in a backend workspace, so they survive reloads and show up in any tab or browser pointed at the same backend. No account is needed.
 
 ## Run locally
 
@@ -34,12 +34,12 @@ Telegram fetches happen only when you press **Get new posts**, look up hidden fo
 - **Lists** keep separate channel selections and views. Posts are stored once in the workspace and reused across lists; deleting a list does not delete the saved posts.
 - **Search** scans loaded posts in the browser, oldest first. Short tokens match whole words; longer tokens can match inside words. Every word must match.
 - **Suggested** groups forward credits already saved from the list, and can check recent hidden forward credits on demand. Only sources Telegram exposes or confirms are counted.
-- **Archive** opens `archive.ph` in a new tab with the post URL. archive.ph may ask for a human check; Trawl records only that you asked to archive the post and when.
+- **Archive** opens `archive.ph` in a new tab with the post URL. archive.ph may ask for a human check; DeSiTel records only that you asked to archive the post and when.
 - **Backup** downloads every list, post, channel detail and archive mark as JSON. Restore reads the file in the browser and replaces the saved workspace.
 
 ## Data backend
 
-The backend keeps one workspace per deployment in a server-side JSON file at `data/state.json` (override with `TRAWL_DATA_FILE`). Writes are serialized and atomic, and the file is excluded from git. `site/store.js` loads and saves that workspace through `/api/state`; the top bar shows **Saved to backend**, or **Backend not saving** if a write fails.
+The backend keeps one workspace per deployment in a server-side JSON file at `data/state.json` (override with `DESITEL_DATA_FILE`). Writes are serialized and atomic, and the file is excluded from git. `site/store.js` loads and saves that workspace through `/api/state`; the top bar shows **Saved to backend**, or **Backend not saving** if a write fails.
 
 There are no accounts, cookies, analytics or per-person isolation. Anyone who can open the deployment can read and change its single workspace. The backend also keeps short-lived in-memory request counters to limit abuse. For a shared deployment, put it behind authentication and restrict who can reach `/api/state`. If the state grows past the 8 MB request limit, download a backup and start a fresh workspace.
 

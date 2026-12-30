@@ -3,7 +3,7 @@ import path from 'node:path';
 
 // A small single-workspace JSON store. Writes are serialized and atomic
 // (write to a temp file, then rename) so a crash cannot leave half a state
-// file behind. It is deliberately simple: one Trawl backend serves one
+// file behind. It is deliberately simple: one DeSiTel backend serves one
 // workspace, and there are no user accounts or per-person encryption.
 export function createStateStore(filePath) {
   const resolved = path.resolve(filePath);
@@ -25,10 +25,10 @@ export function createStateStore(filePath) {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      throw new Error('The stored Trawl state file is not valid JSON.');
+      throw new Error('The stored DeSiTel state file is not valid JSON.');
     }
     if (!parsed || typeof parsed !== 'object' || !parsed.state || typeof parsed.state !== 'object' || Array.isArray(parsed.state)) {
-      throw new Error('The stored Trawl state file has an unexpected shape.');
+      throw new Error('The stored DeSiTel state file has an unexpected shape.');
     }
     cached = {
       state: parsed.state,

@@ -11,8 +11,8 @@ const __dirname = path.dirname(__filename);
 const SITE_DIR = path.resolve(__dirname, '../site');
 const PORT = Number(process.env.PORT || 5000);
 const UPSTREAM_TIMEOUT_MS = 14000;
-const DATA_FILE = process.env.TRAWL_DATA_FILE
-  ? path.resolve(process.env.TRAWL_DATA_FILE)
+const DATA_FILE = process.env.DESITEL_DATA_FILE
+  ? path.resolve(process.env.DESITEL_DATA_FILE)
   : path.resolve(__dirname, '../data/state.json');
 const stateStore = createStateStore(DATA_FILE);
 const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
@@ -58,7 +58,7 @@ const ipKey = (req) => req.ip || req.socket?.remoteAddress || 'unknown';
 
 app.get('/api/health', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ok: true, service: 'trawl-backend', storage: true, storageType: 'json-file' });
+  res.json({ ok: true, service: 'desitel-backend', storage: true, storageType: 'json-file' });
 });
 
 app.get('/api/state', async (req, res, next) => {
@@ -479,15 +479,15 @@ app.use((error, req, res, next) => {
   if (error instanceof SyntaxError && error?.status === 400) {
     return res.status(400).json({ ok: false, error: 'invalid_json', message: 'The request body was not valid JSON.' });
   }
-  console.error('[trawl] request failed:', error?.message || error);
-  return res.status(500).json({ ok: false, error: 'internal_error', message: 'Trawl’s backend hit an unexpected error.' });
+  console.error('[desitel] request failed:', error?.message || error);
+  return res.status(500).json({ ok: false, error: 'internal_error', message: 'DeSiTel’s backend hit an unexpected error.' });
 });
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 let server = null;
 if (isMain) {
   server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Trawl is listening on http://localhost:${PORT} (data: ${DATA_FILE})`);
+    console.log(`DeSiTel is listening on http://localhost:${PORT} (data: ${DATA_FILE})`);
   });
   function shutdown() {
     server.close(() => process.exit(0));

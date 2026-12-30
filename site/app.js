@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js?v=3';
-import { fetchChannelPage, fetchForwardCredit } from './api.js?v=3';
-import * as U from './utils.js?v=3';
-import * as I from './insights.js?v=3';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=3';
-import { toCsv, downloadTextFile } from './csv.js?v=3';
+} from './store.js?v=4';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=4';
+import * as U from './utils.js?v=4';
+import * as I from './insights.js?v=4';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=4';
+import { toCsv, downloadTextFile } from './csv.js?v=4';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -56,9 +56,9 @@ function blankRuntime() {
 
 function renderBootFailure() {
   appEl.innerHTML = `<div class="boot-splash is-error" role="alert">
-    <span class="boot-word">TRAWL</span>
-    <span class="boot-copy">Trawl could not open the reading desk. Reload to try again.</span>
-    <button class="boot-reload" type="button" id="bootReload">Reload Trawl</button>
+    <span class="boot-word">DESITEL</span>
+    <span class="boot-copy">DeSiTel could not open the reading desk. Reload to try again.</span>
+    <button class="boot-reload" type="button" id="bootReload">Reload DeSiTel</button>
   </div>`;
   document.getElementById('bootReload')?.addEventListener('click', () => location.reload());
 }
@@ -74,8 +74,8 @@ async function boot() {
     }
     state = normalizeState(parsed) || freshState();
   } catch (error) {
-    console.error('Trawl failed to start', error);
-    storageInfo = { kind: 'memory', label: 'Not saved', description: 'Trawl could not load its saved workspace. Reload to try again.', persistent: false };
+    console.error('DeSiTel failed to start', error);
+    storageInfo = { kind: 'memory', label: 'Not saved', description: 'DeSiTel could not load its saved workspace. Reload to try again.', persistent: false };
     state = freshState();
   }
 
@@ -86,7 +86,7 @@ async function boot() {
     runtime = blankRuntime();
     renderApp();
   } catch (error) {
-    console.error('Trawl failed to render', error);
+    console.error('DeSiTel failed to render', error);
     renderBootFailure();
     return;
   }
@@ -463,7 +463,7 @@ function renderFetchPanel(list) {
         <div class="section-kicker">Public pages, on demand</div>
         <h2 id="fetchTitle">Get new posts</h2>
       </div>
-      <p>Paste @handles or t.me links. Trawl reads them only when you click.</p>
+      <p>Paste @handles or t.me links. DeSiTel reads them only when you click.</p>
     </div>
     <div class="fetch-grid">
       <div class="field fetch-channels">
@@ -579,7 +579,7 @@ function renderFeed() {
     const title = hasFetched ? 'Nothing landed in this window' : 'Your reading pile starts with one click';
     const body = hasFetched
       ? `No posts were published in the selected time range${last.errors?.length ? ', or some channels could not be read' : ''}. Try going back further, or check the handles above. Your saved posts are still here.`
-      : 'Paste the public channels you want to follow above, choose how far back to go, then press <strong>Get new posts</strong>. Fetched posts are saved to the Trawl backend, so they follow you across tabs and sessions.';
+      : 'Paste the public channels you want to follow above, choose how far back to go, then press <strong>Get new posts</strong>. Fetched posts are saved to the DeSiTel backend, so they follow you across tabs and sessions.';
     return `${head}${panel}
       <div class="feed-empty">
         <div class="empty-orbit" aria-hidden="true"><span class="orbit orbit-a"></span><span class="orbit orbit-b"></span><span class="orbit orbit-c"></span><span class="orbit-core"></span><span class="orbit-card orbit-card-a"></span><span class="orbit-card orbit-card-b"></span></div>
@@ -632,7 +632,7 @@ function renderTrending() {
   const head = pageHead({
     eyebrow: `Across ${esc(list.name)} <span class="dot-sep">·</span> ${plural(trend.todayChannelCount, 'channel')} posting today`,
     title: "What's moving today",
-    sub: 'Names and topics that more of your channels are mentioning today than usual. Trawl compares today with each topic’s own recent baseline, not with a global trend feed.',
+    sub: 'Names and topics that more of your channels are mentioning today than usual. DeSiTel compares today with each topic’s own recent baseline, not with a global trend feed.',
     actions: exportButton(),
   });
   if (!posts.length) {
@@ -643,7 +643,7 @@ function renderTrending() {
       action: fetchCta('Fetch channels'),
     })}`;
   }
-  const coverageNote = `<p class="method-note">${icon('info', 15)}<span><strong>How this works.</strong> Trawl counts distinct channels that mention a name or two-word topic in a post caption or link headline, then compares today with the average across the previous six calendar days that have loaded posts. A topic needs at least two channels today and must run at least half a channel above its usual level. No AI model or external trend feed is involved. Baseline here uses ${plural(trend.baselineDays.length, 'earlier day')}${trend.baselineDays.length ? ` (${trend.baselineDays.map(U.shortDate).map(esc).join(', ')})` : ''}.</span></p>`;
+  const coverageNote = `<p class="method-note">${icon('info', 15)}<span><strong>How this works.</strong> DeSiTel counts distinct channels that mention a name or two-word topic in a post caption or link headline, then compares today with the average across the previous six calendar days that have loaded posts. A topic needs at least two channels today and must run at least half a channel above its usual level. No AI model or external trend feed is involved. Baseline here uses ${plural(trend.baselineDays.length, 'earlier day')}${trend.baselineDays.length ? ` (${trend.baselineDays.map(U.shortDate).map(esc).join(', ')})` : ''}.</span></p>`;
 
   if (trend.status === 'needs_history') {
     return `${head}
@@ -651,7 +651,7 @@ function renderTrending() {
         <div class="notice-icon">${icon('trending', 24)}</div>
         <div>
           <h2>A baseline is still forming</h2>
-          <p>Today’s posts are loaded (${plural(trend.todayPostCount, 'post')}), but Trawl needs posts from at least one earlier day before it can say what is unusual. Fetch again with a window of 3 days or more; the posts you already have stay saved.</p>
+          <p>Today’s posts are loaded (${plural(trend.todayPostCount, 'post')}), but DeSiTel needs posts from at least one earlier day before it can say what is unusual. Fetch again with a window of 3 days or more; the posts you already have stay saved.</p>
           <div class="notice-actions"><button class="btn btn-primary" type="button" data-action="go-fetch">${icon('refresh', 16)}Fetch a longer window</button></div>
         </div>
       </div>
@@ -774,7 +774,7 @@ function renderRandom() {
     actions: `<button class="btn btn-primary" type="button" data-action="shuffle">${icon('random', 16)}<span>Shuffle again</span></button>${exportButton()}`,
   });
   if (!posts.length) {
-    return `${head}${renderEmptyState({ iconName: 'random', title: 'Nothing to shuffle yet', body: 'Once you have loaded posts, Trawl will deal you a fresh mix from across every channel in this list.', action: fetchCta('Fetch channels') })}`;
+    return `${head}${renderEmptyState({ iconName: 'random', title: 'Nothing to shuffle yet', body: 'Once you have loaded posts, DeSiTel will deal you a fresh mix from across every channel in this list.', action: fetchCta('Fetch channels') })}`;
   }
   const counts = channelPostCounts(mix);
   const chips = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([channel, count]) => `<span class="mix-chip">${renderAvatar(channel, 'avatar-xs')}<span>@${esc(channel)}</span><small>${count}</small></span>`).join('');
@@ -999,7 +999,7 @@ function renderSuggested() {
     <div class="enrich-icon"><span class="spinner spinner-dark" aria-hidden="true"></span></div>
     <div class="enrich-copy">
       <strong>Reading forward credits</strong>
-      <span>Telegram’s stream page hides most forward sources. Trawl is checking the ${plural(sug.total, 'most recent forwarded post')} one by one.</span>
+      <span>Telegram’s stream page hides most forward sources. DeSiTel is checking the ${plural(sug.total, 'most recent forwarded post')} one by one.</span>
       <div class="progress-copy"><span id="enrichProgressText">${sug.done} of ${sug.total} checked</span></div>
       <div class="progress-track"><span id="enrichProgressBar" class="progress-bar" style="width:${sug.total ? Math.max(3, Math.round((sug.done / sug.total) * 100)) : 0}%"></span></div>
     </div>
@@ -1014,7 +1014,7 @@ function renderSuggested() {
       body = `<div class="suggest-waiting"><p>Suggestions will appear here as soon as the forward check finishes.</p></div>`;
     } else {
       const reason = hiddenCount && forwardedCount
-        ? `Trawl found ${plural(forwardedCount, 'forwarded post')}, but Telegram did not reveal the source name for enough of them. This happens when a channel hides its forward link. Suggestions will improve when your channels forward from public channels.`
+        ? `DeSiTel found ${plural(forwardedCount, 'forwarded post')}, but Telegram did not reveal the source name for enough of them. This happens when a channel hides its forward link. Suggestions will improve when your channels forward from public channels.`
         : `None of the loaded posts in this list is a forward. When your channels pass on posts from other public channels, they will show up here with evidence and counts.`;
       body = renderEmptyState({
         iconName: 'suggested',
@@ -1050,7 +1050,7 @@ function renderSuggested() {
         <div class="suggest-action">${action}</div>
       </article>`;
     }).join('')}</div>
-    ${!sug.enriching && sug.enriching === false && forwardedCount > suggestions.length ? `<p class="suggest-footnote">${icon('info', 14)}<span>Telegram only names some forward sources. Trawl checked up to ${ENRICH_BATCH} recent forward credits per visit, and only counts sources it can verify.</span></p>` : ''}`;
+    ${!sug.enriching && sug.enriching === false && forwardedCount > suggestions.length ? `<p class="suggest-footnote">${icon('info', 14)}<span>Telegram only names some forward sources. DeSiTel checked up to ${ENRICH_BATCH} recent forward credits per visit, and only counts sources it can verify.</span></p>` : ''}`;
   }
 
   return `${head}${enrichCard}${failureNote}${body}`;
@@ -1150,11 +1150,11 @@ function renderSidebar() {
       ${active ? `<button class="list-edit" type="button" data-action="edit-list" aria-label="Edit ${attr(item.name)}" title="Edit this list">${icon('edit', 15)}</button>` : ''}
     </div>`;
   }).join('');
-  return `<aside class="sidebar" id="sidebar" aria-label="Trawl navigation">
+  return `<aside class="sidebar" id="sidebar" aria-label="DeSiTel navigation">
     <div class="sidebar-top">
-      <button class="brand" type="button" data-action="navigate" data-view="feed" aria-label="Trawl home">
-        <span class="brand-word">TRAWL</span>
-        <span class="brand-sub">Telegram reader &amp; watchlist</span>
+      <button class="brand" type="button" data-action="navigate" data-view="feed" aria-label="DeSiTel home">
+        <span class="brand-word">DESITEL</span>
+        <span class="brand-sub">DeSinformation Telegram</span>
       </button>
       <button class="sidebar-close" type="button" data-action="close-sidebar" aria-label="Close navigation">${icon('close', 20)}</button>
     </div>
@@ -1172,7 +1172,7 @@ function renderSidebar() {
         <span class="privacy-icon">${icon('shield', 18)}</span>
         <div><strong>Private by design</strong><span>No account. No tracking. No ads.</span></div>
       </div>
-      <button class="sidebar-how" type="button" data-action="open-about"><span>How Trawl works</span>${icon('arrowUpRight', 15)}</button>
+      <button class="sidebar-how" type="button" data-action="open-about"><span>How DeSiTel works</span>${icon('arrowUpRight', 15)}</button>
       <div class="sidebar-version">Unofficial · public channels only</div>
     </div>
   </aside>`;
@@ -1196,7 +1196,7 @@ function renderTopbar() {
   return `<header class="topbar">
     <div class="topbar-left">
       <button class="menu-btn" type="button" data-action="open-sidebar" aria-label="Open navigation">${icon('menu', 21)}</button>
-      <span class="mobile-brand" aria-hidden="true">TRAWL</span>
+      <span class="mobile-brand" aria-hidden="true">DESITEL</span>
       <div class="crumbs" aria-label="Breadcrumb">
         <span class="crumb-list">${esc(list.name)}</span>
         <span class="crumb-sep" aria-hidden="true">/</span>
@@ -1207,7 +1207,7 @@ function renderTopbar() {
       <button class="storage-pill ${storageInfo?.persistent ? '' : 'is-warn'}" type="button" data-action="open-data" data-storage-pill title="${attr(storageInfo?.description || storageInfo?.label || '')}" aria-label="Your data: ${attr(storageInfo?.label || '')}">
         <span class="storage-dot" aria-hidden="true"></span><span data-storage-label>${esc(storageInfo?.label || 'Local')}</span>
       </button>
-      <button class="icon-btn" type="button" data-action="open-about" aria-label="How Trawl works" title="How Trawl works">${icon('info', 19)}</button>
+      <button class="icon-btn" type="button" data-action="open-about" aria-label="How DeSiTel works" title="How DeSiTel works">${icon('info', 19)}</button>
     </div>
   </header>`;
 }
@@ -1584,7 +1584,7 @@ function exportCsv() {
   const list = getActiveList();
   const view = state.ui.view;
   const stamp = new Date().toISOString().slice(0, 10);
-  const filename = `trawl-${view}-${U.slugify(list.name)}-${stamp}.csv`;
+  const filename = `desitel-${view}-${U.slugify(list.name)}-${stamp}.csv`;
   let csv = '';
   let rowCount = 0;
 
@@ -1715,14 +1715,14 @@ function openAboutModal() {
     return `<li><strong>${item.label}:</strong> up to ${plural(cap, 'page')} per channel${value ? '' : ' (everything Telegram exposes in the public preview)'}.</li>`;
   }).join('');
   openModal({
-    title: 'How Trawl works',
+    title: 'How DeSiTel works',
     subtitle: 'A small, unofficial reader for public Telegram channels. No account, no tracking, and only one saved workspace per backend.',
     size: 'modal-wide',
     bodyHtml: `<div class="about-content">
       <section class="about-section">
         <div class="about-num">01</div>
         <div><h3>Reads only when you ask</h3>
-          <p>Trawl reads the same public preview pages anyone can open at <code>t.me/s/&lt;channel&gt;</code>. Nothing is fetched in the background or on a schedule. When you press <strong>Get new posts</strong>, it walks back page by page until it reaches the start of your chosen window, runs out of pages, or hits the page limit.</p>
+          <p>DeSiTel reads the same public preview pages anyone can open at <code>t.me/s/&lt;channel&gt;</code>. Nothing is fetched in the background or on a schedule. When you press <strong>Get new posts</strong>, it walks back page by page until it reaches the start of your chosen window, runs out of pages, or hits the page limit.</p>
           <ul class="about-list">${lookbackRows}</ul>
           <p>Private channels, invite links, groups and chats cannot be read. A channel only works when Telegram exposes a public preview for it.</p>
         </div>
@@ -1730,7 +1730,7 @@ function openAboutModal() {
       <section class="about-section">
         <div class="about-num">02</div>
         <div><h3>Your lists live on this backend</h3>
-          <p>Channels, posts, archive marks and lists are saved by this Trawl backend in a server-side JSON store. Any tab or browser pointed at this app sees the same workspace. There is no account or login, so anyone who can open this deployment can read and change that workspace. Telegram pages are still read only when you press <strong>Get new posts</strong>; nothing is fetched in the background.</p>
+          <p>Channels, posts, archive marks and lists are saved by this DeSiTel backend in a server-side JSON store. Any tab or browser pointed at this app sees the same workspace. There is no account or login, so anyone who can open this deployment can read and change that workspace. Telegram pages are still read only when you press <strong>Get new posts</strong>; nothing is fetched in the background.</p>
           <p>There are no analytics, cookies, ads or tracking pixels. Images load from Telegram’s public content network; fonts are bundled with the app. Archive buttons and suggestion links open third-party sites only when you click them.</p>
         </div>
       </section>
@@ -1743,14 +1743,14 @@ function openAboutModal() {
             <div><dt>Random</dt><dd>Shuffles each channel’s posts, then deals from channels in turn so one busy source cannot dominate. Same shuffle until you press Shuffle again.</dd></div>
             <div><dt>Spotlight</dt><dd>For every channel in the list, picks its most-viewed loaded post. If a channel shows no view counts, it falls back to that channel’s newest post.</dd></div>
             <div><dt>Search</dt><dd>Runs in the browser on the posts already loaded from the backend. Every word in the query must match text, link-preview copy, channel details, replies or forward credits. Results are always ordered oldest first.</dd></div>
-            <div><dt>Suggested</dt><dd>Reads forward credits from posts in the list, groups them by source channel, and ranks by how many of your channels pass that source on, then by the number of forwarded posts. Telegram hides some forward sources; Trawl only counts ones it can name.</dd></div>
+            <div><dt>Suggested</dt><dd>Reads forward credits from posts in the list, groups them by source channel, and ranks by how many of your channels pass that source on, then by the number of forwarded posts. Telegram hides some forward sources; DeSiTel only counts ones it can name.</dd></div>
           </dl>
         </div>
       </section>
       <section class="about-section">
         <div class="about-num">04</div>
         <div><h3>Limits worth knowing</h3>
-          <p>Telegram’s public preview exposes only recent history, and the amount differs by channel. The page cap is ${MAX_LOOKBACK_LABEL}. If a channel hits it, Trawl warns you in the fetch panel and CSV. View counts are a snapshot from fetch time. Archive opens <code>archive.ph</code> with the post URL and asks it to start a capture; archive.ph is a third party and may show a human check or fail independently of Trawl.</p>
+          <p>Telegram’s public preview exposes only recent history, and the amount differs by channel. The page cap is ${MAX_LOOKBACK_LABEL}. If a channel hits it, DeSiTel warns you in the fetch panel and CSV. View counts are a snapshot from fetch time. Archive opens <code>archive.ph</code> with the post URL and asks it to start a capture; archive.ph is a third party and may show a human check or fail independently of DeSiTel.</p>
         </div>
       </section>
       <div class="modal-footer">
@@ -1786,10 +1786,10 @@ function openDataModal(preserveClearConfirm = false) {
       <div class="data-actions">
         <button class="btn btn-primary" type="button" data-action="backup-download">${icon('download', 16)}<span>Download backup (.json)</span></button>
         <label class="btn btn-secondary file-btn" for="restoreInput">${icon('upload', 16)}<span>Restore a backup</span>
-          <input id="restoreInput" type="file" accept=".json,application/json" aria-label="Restore a Trawl backup file">
+          <input id="restoreInput" type="file" accept=".json,application/json" aria-label="Restore a DeSiTel backup file">
         </label>
       </div>
-      <p class="data-hint">Backups include every list, saved post, channel detail and archive mark. Restoring replaces what is currently saved in Trawl. The backup file is read in your browser and never uploaded to the backend.</p>
+      <p class="data-hint">Backups include every list, saved post, channel detail and archive mark. Restoring replaces what is currently saved in DeSiTel. The backup file is read in your browser and never uploaded to the backend.</p>
       <div class="danger-zone">
         <div><strong>Start over</strong><span>Removes saved posts, custom lists and archive marks, then restores the starter list.</span></div>
         <button class="btn btn-danger ${runtime.clearConfirm ? 'is-armed' : ''}" type="button" data-action="clear-data">${icon('trash', 16)}<span>${esc(clearLabel)}</span></button>
@@ -1801,12 +1801,12 @@ function openDataModal(preserveClearConfirm = false) {
 
 async function downloadBackup() {
   const payload = {
-    app: 'trawl',
+    app: 'desitel',
     version: 1,
     exportedAt: new Date().toISOString(),
     state,
   };
-  const filename = `trawl-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const filename = `desitel-backup-${new Date().toISOString().slice(0, 10)}.json`;
   downloadTextFile(filename, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
   showToast(`Backup download started: ${filename}`, 'success');
 }
@@ -1818,7 +1818,7 @@ async function handleRestoreFile(input) {
     if (file.size > STORAGE_BACKUP_MAX_BYTES) throw new Error('too large');
     const text = await file.text();
     const parsed = JSON.parse(text);
-    const raw = parsed && parsed.app === 'trawl' && parsed.state ? parsed.state : parsed;
+    const raw = parsed && parsed.app === 'desitel' && parsed.state ? parsed.state : parsed;
     const normalized = normalizeState(raw);
     if (!normalized) throw new Error('invalid backup');
     normalized.ui.view = 'feed';
@@ -1830,7 +1830,7 @@ async function handleRestoreFile(input) {
     scrollToTop();
     showToast(`Backup restored: ${plural(state.lists.length, 'list')} and ${plural(Object.keys(state.posts).length, 'post')}.`, 'success');
   } catch (error) {
-    showModalError(error?.message === 'too large' ? 'That backup file is larger than 12 MB and was not restored.' : 'That file is not a readable Trawl backup. Nothing was changed.');
+    showModalError(error?.message === 'too large' ? 'That backup file is larger than 12 MB and was not restored.' : 'That file is not a readable DeSiTel backup. Nothing was changed.');
   } finally {
     input.value = '';
   }
