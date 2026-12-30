@@ -555,7 +555,7 @@ function renderFeed() {
     const title = hasFetched ? 'Nothing landed in this window' : 'Your reading pile starts with one click';
     const body = hasFetched
       ? `No posts were published in the selected time range${last.errors?.length ? ', or some channels could not be read' : ''}. Try going back further, or check the handles above. Your saved posts are still here.`
-      : 'Paste the public channels you want to follow above, choose how far back to go, then press <strong>Get new posts</strong>. Fetched posts stay in this browser, so you only need to come back when you want more.';
+      : 'Paste the public channels you want to follow above, choose how far back to go, then press <strong>Get new posts</strong>. Fetched posts are saved to the Trawl backend, so they follow you across tabs and sessions.';
     return `${head}${panel}
       <div class="feed-empty">
         <div class="empty-orbit" aria-hidden="true"><span class="orbit orbit-a"></span><span class="orbit orbit-b"></span><span class="orbit orbit-c"></span><span class="orbit-core"></span><span class="orbit-card orbit-card-a"></span><span class="orbit-card orbit-card-b"></span></div>
@@ -627,7 +627,7 @@ function renderTrending() {
         <div class="notice-icon">${icon('trending', 24)}</div>
         <div>
           <h2>A baseline is still forming</h2>
-          <p>Today’s posts are loaded (${plural(trend.todayPostCount, 'post')}), but Trawl needs posts from at least one earlier day before it can say what is unusual. Fetch again with a window of 3 days or more; the posts you already have stay in this browser.</p>
+          <p>Today’s posts are loaded (${plural(trend.todayPostCount, 'post')}), but Trawl needs posts from at least one earlier day before it can say what is unusual. Fetch again with a window of 3 days or more; the posts you already have stay saved.</p>
           <div class="notice-actions"><button class="btn btn-primary" type="button" data-action="go-fetch">${icon('refresh', 16)}Fetch a longer window</button></div>
         </div>
       </div>
@@ -809,7 +809,7 @@ function searchContext() {
 function renderSearchResultsHtml(context) {
   const scopeLabel = state.ui.searchScope === 'all' ? 'all lists' : getActiveList().name;
   if (!context.posts.length) {
-    return renderEmptyState({ iconName: 'search', title: 'No posts to search yet', body: 'Load some channels first. Search runs entirely on the posts saved in this browser.', action: fetchCta('Fetch channels') });
+    return renderEmptyState({ iconName: 'search', title: 'No posts to search yet', body: 'Load some channels first. Search runs on the posts loaded from the backend.', action: fetchCta('Fetch channels') });
   }
   if (!context.query.trim()) {
     return `<div class="search-idle">
@@ -872,7 +872,7 @@ function renderSearch() {
   const head = pageHead({
     eyebrow: `Search in ${esc(list.name)}`,
     title: 'Look it up',
-    sub: 'Look through every post you have loaded in this list, oldest first. Search happens on this device, with no query sent anywhere.',
+    sub: 'Look through every post you have loaded in this list, oldest first. Search runs in this tab and adds no extra requests.',
     actions: exportButton(),
   });
   return `${head}${html}`;
@@ -1146,7 +1146,7 @@ function renderSidebar() {
     <div class="sidebar-foot">
       <div class="privacy-card">
         <span class="privacy-icon">${icon('shield', 18)}</span>
-        <div><strong>Local by design</strong><span>No account. No tracking. No ads.</span></div>
+        <div><strong>Private by design</strong><span>No account. No tracking. No ads.</span></div>
       </div>
       <button class="sidebar-how" type="button" data-action="open-about"><span>How Trawl works</span>${icon('arrowUpRight', 15)}</button>
       <div class="sidebar-version">Unofficial · public channels only</div>
@@ -1692,7 +1692,7 @@ function openAboutModal() {
   }).join('');
   openModal({
     title: 'How Trawl works',
-    subtitle: 'A small, unofficial reader for public Telegram channels. No account, no tracking, no server-side archive of your reading.',
+    subtitle: 'A small, unofficial reader for public Telegram channels. No account, no tracking, and only one saved workspace per backend.',
     size: 'modal-wide',
     bodyHtml: `<div class="about-content">
       <section class="about-section">
@@ -1705,8 +1705,8 @@ function openAboutModal() {
       </section>
       <section class="about-section">
         <div class="about-num">02</div>
-        <div><h3>Your lists stay on this device</h3>
-          <p>Channels, posts, archive marks and lists are kept in your browser’s local storage (IndexedDB, with a local-storage fallback). They are not tied to an account and are not sent to Trawl’s fetch helper for safekeeping. The helper is stateless: it retrieves a public page, parses it, returns it, and keeps no posts or channel history.</p>
+        <div><h3>Your lists live on this backend</h3>
+          <p>Channels, posts, archive marks and lists are saved by this Trawl backend in a server-side JSON store. Any tab or browser pointed at this app sees the same workspace. There is no account or login, so anyone who can open this deployment can read and change that workspace. Telegram pages are still read only when you press <strong>Get new posts</strong>; nothing is fetched in the background.</p>
           <p>There are no analytics, cookies, ads or tracking pixels. Images load from Telegram’s public content network; fonts are bundled with the app. Archive buttons and suggestion links open third-party sites only when you click them.</p>
         </div>
       </section>
@@ -1718,7 +1718,7 @@ function openAboutModal() {
             <div><dt>Popular</dt><dd>Sorts by the view count shown on Telegram’s public page when the post was fetched. Posts with the same normalised text (or the same link preview when there is no caption) are folded into one entry, with the copy count shown.</dd></div>
             <div><dt>Random</dt><dd>Shuffles each channel’s posts, then deals from channels in turn so one busy source cannot dominate. Same shuffle until you press Shuffle again.</dd></div>
             <div><dt>Spotlight</dt><dd>For every channel in the list, picks its most-viewed loaded post. If a channel shows no view counts, it falls back to that channel’s newest post.</dd></div>
-            <div><dt>Search</dt><dd>Runs on the posts already saved in this browser. Every word in the query must match text, link-preview copy, channel details, replies or forward credits. Results are always ordered oldest first.</dd></div>
+            <div><dt>Search</dt><dd>Runs in the browser on the posts already loaded from the backend. Every word in the query must match text, link-preview copy, channel details, replies or forward credits. Results are always ordered oldest first.</dd></div>
             <div><dt>Suggested</dt><dd>Reads forward credits from posts in the list, groups them by source channel, and ranks by how many of your channels pass that source on, then by the number of forwarded posts. Telegram hides some forward sources; Trawl only counts ones it can name.</dd></div>
           </dl>
         </div>
@@ -1730,7 +1730,7 @@ function openAboutModal() {
         </div>
       </section>
       <div class="modal-footer">
-        <button class="btn btn-secondary" type="button" data-action="open-data-from-about">${icon('database', 16)}<span>Backup &amp; local data</span></button>
+        <button class="btn btn-secondary" type="button" data-action="open-data-from-about">${icon('database', 16)}<span>Backup &amp; saved data</span></button>
         <button class="btn btn-primary" type="button" data-action="close-modal">Done</button>
       </div>
     </div>`,
@@ -1743,15 +1743,15 @@ function openDataModal(preserveClearConfirm = false) {
   const uniqueChannels = new Set(state.lists.flatMap((list) => list.channels)).size;
   const archiveCount = Object.keys(state.archived).length;
   const storage = storageInfo || publicInfo();
-  const clearLabel = runtime.clearConfirm ? 'Click again to clear everything' : 'Clear local data';
+  const clearLabel = runtime.clearConfirm ? 'Click again to clear everything' : 'Clear saved data';
   openModal({
-    title: 'Backup & local data',
-    subtitle: 'Everything Trawl knows is on this device. Keep a backup before clearing browser data or moving to another browser.',
+    title: 'Backup & saved data',
+    subtitle: 'Your lists, posts and archive marks are stored on this deployment’s backend. Keep a backup before clearing data or moving to another deployment.',
     size: 'modal-medium',
     bodyHtml: `<div class="data-modal">
       <div class="storage-card ${storage.persistent ? 'is-persistent' : 'is-session'}">
         <span class="storage-card-icon">${icon(storage.persistent ? 'database' : 'clock', 22)}</span>
-        <div><strong>${esc(storage.label)}</strong><p>${esc(storage.description || 'Local browser storage.')}</p></div>
+        <div><strong>${esc(storage.label)}</strong><p>${esc(storage.description || 'Backend storage.')}</p></div>
       </div>
       <div class="data-stats">
         <div><strong>${state.lists.length}</strong><span>lists</span></div>
@@ -1765,7 +1765,7 @@ function openDataModal(preserveClearConfirm = false) {
           <input id="restoreInput" type="file" accept=".json,application/json" aria-label="Restore a Trawl backup file">
         </label>
       </div>
-      <p class="data-hint">Backups include every list, saved post, channel detail and archive mark. Restoring replaces what is currently in Trawl. Nothing is uploaded; the file is read in your browser.</p>
+      <p class="data-hint">Backups include every list, saved post, channel detail and archive mark. Restoring replaces what is currently saved in Trawl. The backup file is read in your browser and never uploaded to the backend.</p>
       <div class="danger-zone">
         <div><strong>Start over</strong><span>Removes saved posts, custom lists and archive marks, then restores the starter list.</span></div>
         <button class="btn btn-danger ${runtime.clearConfirm ? 'is-armed' : ''}" type="button" data-action="clear-data">${icon('trash', 16)}<span>${esc(clearLabel)}</span></button>
@@ -1831,7 +1831,7 @@ async function clearAllLocalData() {
   await persistNow();
   renderApp();
   scrollToTop();
-  showToast('Local data cleared. The starter list is back.', 'success');
+  showToast('Saved data cleared. The starter list is back.', 'success');
 }
 
 function openListModal(mode) {
@@ -1851,7 +1851,7 @@ function openListModal(mode) {
       <button class="btn btn-primary" type="submit">${isEdit ? 'Save name' : 'Create list'}</button>
     </div>
     ${isEdit ? `<div class="danger-zone">
-      <div><strong>Delete this list</strong><span>Its posts stay in the browser for other lists, but this list, its channel selection and its view history are removed.</span></div>
+      <div><strong>Delete this list</strong><span>Its posts stay in the saved workspace for other lists, but this list, its channel selection and its view history are removed.</span></div>
       <button class="btn btn-danger" type="button" data-action="request-delete-list">${icon('trash', 16)}<span>Delete list</span></button>
     </div>` : ''}
   </form>`;
@@ -1907,7 +1907,7 @@ async function deleteListFromModal() {
   await persistNow();
   renderApp();
   scrollToTop();
-  showToast(`Deleted “${list.name}”. Saved posts remain in the browser for any other list using them.`, 'default');
+  showToast(`Deleted “${list.name}”. Saved posts remain for any other list using them.`, 'default');
 }
 
 /* ------------------------------------------------------------------ */

@@ -3,17 +3,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as cheerio from 'cheerio';
 import sanitizeHtml from 'sanitize-html';
+import { normalizeState } from '../site/schema.js';
+import { createStateStore } from './state-store.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SITE_DIR = path.resolve(__dirname, '../site');
 const PORT = Number(process.env.PORT || 5000);
 const UPSTREAM_TIMEOUT_MS = 14000;
+const DATA_FILE = process.env.TRAWL_DATA_FILE
+  ? path.resolve(process.env.TRAWL_DATA_FILE)
+  : path.resolve(__dirname, '../data/state.json');
+const stateStore = createStateStore(DATA_FILE);
 const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', true);
+app.use(express.json({ limit: '8mb', type: 'application/json' }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -22,21 +29,24 @@ app.use((req, res, next) => {
   next();
 });
 
-// Trawl's fetch helper keeps a short-lived request counter in memory to stop abuse.
-// It never stores channels, posts, visitor IDs, or request histories.
+// Short-lived in-memory request counters limit abuse of the stateless
+// Telegram lookups. They are separate from the saved workspace state.
 const windowMs = 5 * 60 * 1000;
-const maxRequests = 420;
 const buckets = new Map();
-function allowRequest(key) {
-  const now = Date.now();
-  const current = buckets.get(key);
-  if (!current || now > current.resetAt) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-  current.count += 1;
-  return current.count <= maxRequests;
+function createLimiter(maxRequests) {
+  return function allow(key) {
+    const now = Date.now();
+    const current = buckets.get(`${maxRequests}:${key}`);
+    if (!current || now > current.resetAt) {
+      buckets.set(`${maxRequests}:${key}`, { count: 1, resetAt: now + windowMs });
+      return true;
+    }
+    current.count += 1;
+    return current.count <= maxRequests;
+  };
 }
+const allowRequest = createLimiter(420);
+const allowStateRequest = createLimiter(1800);
 setInterval(() => {
   const now = Date.now();
   for (const [key, value] of buckets) {
@@ -48,7 +58,58 @@ const ipKey = (req) => req.ip || req.socket?.remoteAddress || 'unknown';
 
 app.get('/api/health', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ok: true, service: 'trawl-fetch', storage: false });
+  res.json({ ok: true, service: 'trawl-backend', storage: true, storageType: 'json-file' });
+});
+
+app.get('/api/state', async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!allowStateRequest(ipKey(req))) {
+    return res.status(429).json({ ok: false, error: 'rate_limited', message: 'Too many state requests in a short time. Please wait a minute and try again.' });
+  }
+  try {
+    const saved = await stateStore.read();
+    return res.json({
+      ok: true,
+      state: saved?.state || null,
+      updatedAt: saved?.updatedAt || null,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.put('/api/state', async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!allowStateRequest(ipKey(req))) {
+    return res.status(429).json({ ok: false, error: 'rate_limited', message: 'Too many state requests in a short time. Please wait a minute and try again.' });
+  }
+  const normalized = normalizeState(req.body?.state);
+  if (!normalized) {
+    return res.status(400).json({
+      ok: false,
+      error: 'invalid_state',
+      message: 'The saved app state is not valid. Nothing was written.',
+    });
+  }
+  try {
+    const saved = await stateStore.write(normalized);
+    return res.json({ ok: true, updatedAt: saved.updatedAt });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.delete('/api/state', async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!allowStateRequest(ipKey(req))) {
+    return res.status(429).json({ ok: false, error: 'rate_limited', message: 'Too many state requests in a short time. Please wait a minute and try again.' });
+  }
+  try {
+    await stateStore.clear();
+    return res.json({ ok: true, cleared: true });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 function compactCount(value) {
@@ -340,7 +401,7 @@ function forwardHandle(name, href) {
 // Telegram's public stream page often omits the source of a forwarded post.
 // The single-post embed usually carries it, but only when the request is not
 // served from a stale cache. This endpoint is stateless and is called only for
-// forwarded posts the visitor has already loaded into their own browser.
+// forwarded posts already loaded into the saved workspace.
 app.get('/api/forward/:name/:id', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!allowRequest(ipKey(req))) {
@@ -412,17 +473,28 @@ app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'not_foun
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
+  if (error?.type === 'entity.too.large') {
+    return res.status(413).json({ ok: false, error: 'payload_too_large', message: 'That app state is larger than the backend accepts (8 MB).' });
+  }
+  if (error instanceof SyntaxError && error?.status === 400) {
+    return res.status(400).json({ ok: false, error: 'invalid_json', message: 'The request body was not valid JSON.' });
+  }
   console.error('[trawl] request failed:', error?.message || error);
-  return res.status(500).json({ ok: false, error: 'internal_error', message: 'The fetch helper hit an unexpected error.' });
+  return res.status(500).json({ ok: false, error: 'internal_error', message: 'Trawl’s backend hit an unexpected error.' });
 });
 
-const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Trawl is listening on http://localhost:${PORT}`);
-});
-
-function shutdown() {
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(1), 2500).unref();
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+let server = null;
+if (isMain) {
+  server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Trawl is listening on http://localhost:${PORT} (data: ${DATA_FILE})`);
+  });
+  function shutdown() {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 2500).unref();
+  }
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+
+export { app, stateStore };

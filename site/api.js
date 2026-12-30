@@ -12,9 +12,9 @@ export class ApiError extends Error {
 function resolveApiBase() {
   const raw = typeof window !== 'undefined' ? window.__API_BASE__ : '';
   const unresolved = typeof raw === 'string' && raw.startsWith('__PORT_');
-  const local = LOCAL_HOSTS.has(location.hostname) || location.protocol === 'file:';
+  const local = typeof location === 'undefined' || LOCAL_HOSTS.has(location.hostname) || location.protocol === 'file:';
   if (unresolved && !local) {
-    throw new ApiError('The fetch helper is not connected to this deployment. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
+    throw new ApiError('Trawl is not connected to its backend yet. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
   }
   if (unresolved) return '';
   return String(raw || '').replace(/\/+$/, '');
@@ -27,34 +27,39 @@ try {
   API_BASE = '__UNCONFIGURED__';
 }
 
-async function request(path) {
+async function request(path, { method = 'GET', body = null } = {}) {
   if (API_BASE === '__UNCONFIGURED__') {
-    throw new ApiError('The fetch helper is not connected. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
+    throw new ApiError('Trawl is not connected to its backend. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
+  }
+  const options = {
+    method,
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  };
+  if (body !== null) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
   }
   let response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    });
+    response = await fetch(`${API_BASE}${path}`, options);
   } catch {
-    throw new ApiError('The fetch helper could not be reached. Check your connection and try again.', { code: 'network_error' });
+    throw new ApiError('Trawl’s backend could not be reached. Check the connection and try again.', { code: 'network_error' });
   }
-  let body = null;
+  let data = null;
   try {
-    body = await response.json();
+    data = await response.json();
   } catch {
-    body = null;
+    data = null;
   }
-  if (!response.ok || !body || body.ok === false) {
-    throw new ApiError(body?.message || `The fetch helper answered with status ${response.status}.`, {
-      code: body?.error || 'request_failed',
+  if (!response.ok || !data || data.ok === false) {
+    throw new ApiError(data?.message || `Trawl’s backend answered with status ${response.status}.`, {
+      code: data?.error || 'request_failed',
       status: response.status,
     });
   }
-  return body;
+  return data;
 }
 
 export function fetchChannelPage(handle, before = null) {
@@ -64,6 +69,18 @@ export function fetchChannelPage(handle, before = null) {
 
 export function fetchForwardCredit(handle, messageId) {
   return request(`/api/forward/${encodeURIComponent(handle)}/${encodeURIComponent(messageId)}`);
+}
+
+export function loadAppState() {
+  return request('/api/state');
+}
+
+export function saveAppState(state) {
+  return request('/api/state', { method: 'PUT', body: { state } });
+}
+
+export function clearAppState() {
+  return request('/api/state', { method: 'DELETE' });
 }
 
 export function healthCheck() {
