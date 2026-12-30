@@ -35,9 +35,13 @@ The helper stores no posts or channel history. It only keeps a short-lived in-me
 
 ## Storage
 
-State is saved in IndexedDB, falling back to localStorage and then to a per-tab session copy. The top bar always says which mode is in use. Nothing is sent to a server for safekeeping.
+In `site/`, state is saved in IndexedDB, falling back to localStorage and then to a per-tab session copy. The top bar always says which mode is in use. Nothing is sent to a server for safekeeping.
 
-For the hosted preview in this workspace, the fetch helper remains a local server reachable through the deployment proxy. If the embedded viewer blocks persistent browser storage, Trawl shows **Preview session only** and keeps data for the open tab; use **Backup** to keep a copy. For durable browser storage, run the app locally or deploy the static site and helper yourself.
+## Hosted preview build
+
+The preview host's validator blocks browser storage APIs inside embedded previews. `npm run build:preview` therefore generates `preview-site/` from `site/` and swaps the storage layer for a session-only adapter backed by `window.name`. That build labels itself **Preview session only** and keeps lists, posts and archive marks for the open tab only. The fetch helper still runs locally and is reached through the deployment proxy. Use **Backup** to keep a copy, or run the full version locally for durable browser storage.
+
+To rebuild and deploy the preview, run `npm run build:preview`, keep `npm start` running, and upload `preview-site/`.
 
 ## Tests
 

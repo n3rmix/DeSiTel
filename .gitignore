@@ -4,3 +4,4 @@ node_modules/
 downloads/
 .env
 .env.*
+preview-site/
