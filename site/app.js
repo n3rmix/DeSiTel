@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js?v=5';
-import { fetchChannelPage, fetchForwardCredit } from './api.js?v=5';
-import * as U from './utils.js?v=5';
-import * as I from './insights.js?v=5';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=5';
-import { toCsv, downloadTextFile } from './csv.js?v=5';
+} from './store.js?v=6';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=6';
+import * as U from './utils.js?v=6';
+import * as I from './insights.js?v=6';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=6';
+import { toCsv, downloadTextFile } from './csv.js?v=6';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -19,8 +19,9 @@ const LOOKBACKS = [
   { value: 30, label: 'Last 30 days' },
   { value: 0, label: 'Everything available' },
 ];
-const PAGE_CAPS = { 1: 3, 3: 6, 7: 10, 30: 16, 0: 16 };
-const MAX_LOOKBACK_LABEL = '16 pages (up to 320 posts) per channel';
+const PAGE_CAPS = { 1: 3, 3: 6, 7: 16, 30: 24, 0: 24 };
+const MAX_PAGE_CAP = Math.max(...Object.values(PAGE_CAPS));
+const MAX_LOOKBACK_LABEL = `${MAX_PAGE_CAP} pages (up to ${MAX_PAGE_CAP * 20} posts) per channel`;
 const POPULAR_LIMIT = 24;
 const RANDOM_LIMIT = 18;
 const ENRICH_BATCH = 36;
@@ -1286,7 +1287,7 @@ function goToFetch() {
 /* ------------------------------------------------------------------ */
 
 async function fetchChannelPages(handle, lookback, startedAt) {
-  const maxPages = PAGE_CAPS[lookback] ?? 10;
+  const maxPages = PAGE_CAPS[lookback] ?? MAX_PAGE_CAP;
   const cutoff = lookback ? startedAt - lookback * 24 * 60 * 60 * 1000 : null;
   let before = null;
   let pages = 0;
