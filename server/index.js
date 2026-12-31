@@ -295,23 +295,15 @@ export function parseChannelPage(html, requestedUsername) {
   posts.sort((a, b) => new Date(a.datetime || 0) - new Date(b.datetime || 0));
 
   let nextBefore = null;
-  const more = $('a.tme_messages_more').last();
-  if (more.length) {
-    const raw = more.attr('data-before') || more.attr('href') || '';
-    const fromAttr = String(raw).match(/\d+/);
-    if (fromAttr) nextBefore = fromAttr[0];
-    else {
-      try {
-        const parsed = new URL(more.attr('href'), 'https://t.me');
-        nextBefore = parsed.searchParams.get('before');
-      } catch { nextBefore = null; }
-    }
-  }
-  if (!nextBefore) {
-    const href = $('a[href*="before="]').last().attr('href') || '';
-    const parsed = href.match(/before=(\d+)/);
-    if (parsed) nextBefore = parsed[1];
-  }
+  // A paged preview contains two controls: "older" (before) above the posts
+  // and "newer" (after) below them. Only follow the older control; treating
+  // the newer one as a cursor slides the page backwards by a single post.
+  const older = $('a.tme_messages_more[data-before], a.tme_messages_more[href*="before="]').last();
+  const raw = older.attr('data-before') || older.attr('href') || $('link[rel="prev"]').attr('href') || '';
+  const fromBefore = String(raw).match(/[?&]before=(\d+)/);
+  const digitsOnly = String(raw).match(/^\d+$/);
+  if (fromBefore) nextBefore = fromBefore[1];
+  else if (digitsOnly) nextBefore = digitsOnly[0];
 
   return {
     channel: {

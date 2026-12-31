@@ -1,7 +1,7 @@
-import { loadAppState, saveAppState, clearAppState } from './api.js?v=10';
-import { normalizeState } from './schema.js?v=10';
+import { loadAppState, saveAppState, clearAppState } from './api.js?v=11';
+import { normalizeState } from './schema.js?v=11';
 
-export { STARTER_CHANNELS, freshState, normalizeState } from './schema.js?v=10';
+export { STARTER_CHANNELS, freshState, normalizeState } from './schema.js?v=11';
 
 const BACKEND_INFO = {
   kind: 'backend',

@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js?v=10';
-import { fetchChannelPage, fetchForwardCredit } from './api.js?v=10';
-import * as U from './utils.js?v=10';
-import * as I from './insights.js?v=10';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=10';
-import { toCsv, downloadTextFile } from './csv.js?v=10';
+} from './store.js?v=11';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=11';
+import * as U from './utils.js?v=11';
+import * as I from './insights.js?v=11';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=11';
+import { toCsv, downloadTextFile } from './csv.js?v=11';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -19,7 +19,7 @@ const LOOKBACKS = [
   { value: 30, label: 'Last 30 days' },
   { value: 0, label: 'Everything available' },
 ];
-const PAGE_CAPS = { 1: 3, 3: 6, 7: 16, 30: 24, 0: 24 };
+const PAGE_CAPS = { 1: 10, 3: 20, 7: 24, 30: 24, 0: 24 };
 const MAX_PAGE_CAP = Math.max(...Object.values(PAGE_CAPS));
 const MAX_LOOKBACK_LABEL = `${MAX_PAGE_CAP} pages (up to ${MAX_PAGE_CAP * 20} posts) per channel`;
 function pageCapFor(lookback) {
@@ -549,7 +549,8 @@ function renderFetchErrors(list) {
   const errors = [];
   for (const item of runtime.formErrors) errors.push({ label: item.token, message: item.message });
   for (const item of (last?.errors || [])) errors.push({ label: `@${item.channel}`, message: item.message });
-  for (const item of (last?.truncated || [])) errors.push({ label: `@${item.channel}`, message: `Stopped at ${plural(item.pages, 'page')}. Older posts in the selected window may be missing; try a shorter window.` });
+  const shorterAdvice = Number(last?.windowDays) === 1 ? '' : '; try a shorter window';
+  for (const item of (last?.truncated || [])) errors.push({ label: `@${item.channel}`, message: `Stopped at ${plural(item.pages, 'page')}. Older posts in the selected window may be missing${shorterAdvice}.` });
   if (!errors.length) return '';
   const headings = [];
   if (runtime.formErrors.length) headings.push('Some entries were not usable');
