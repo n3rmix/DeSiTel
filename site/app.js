@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js?v=7';
-import { fetchChannelPage, fetchForwardCredit } from './api.js?v=7';
-import * as U from './utils.js?v=7';
-import * as I from './insights.js?v=7';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=7';
-import { toCsv, downloadTextFile } from './csv.js?v=7';
+} from './store.js?v=8';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=8';
+import * as U from './utils.js?v=8';
+import * as I from './insights.js?v=8';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=8';
+import { toCsv, downloadTextFile } from './csv.js?v=8';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -31,6 +31,8 @@ const ENRICH_BATCH = 36;
 const FETCH_CONCURRENCY = 3;
 const ENRICH_CONCURRENCY = 6;
 const STORAGE_BACKUP_MAX_BYTES = 12 * 1024 * 1024;
+const CATEGORY_MAX_LENGTH = 32;
+const DEFAULT_CATEGORIES = ['Geopolitics', 'Cybersecurity', 'Technology', 'OSINT', 'World news', 'General'];
 
 let state = null;
 let storageInfo = null;
@@ -95,7 +97,7 @@ async function boot() {
     return;
   }
 
-  // A healthy backend with no saved workspace yet gets the starter list.
+  // A healthy backend with no saved workspace yet gets the starter feed.
   // If the initial read failed, writes stay disabled until reload so a fresh
   // fallback state cannot overwrite an existing saved workspace.
   if (init?.info?.persistent && !init.raw) {
@@ -145,6 +147,57 @@ async function persistNow() {
 
 function getActiveList() {
   return state.lists.find((list) => list.id === state.activeListId) || state.lists[0];
+}
+
+function getListCategory(list = getActiveList()) {
+  const category = typeof list?.category === 'string' ? list.category.trim() : '';
+  return category || 'General';
+}
+
+function categoryKey(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function cleanCategoryValue(raw) {
+  return String(raw || '').trim().replace(/\s+/g, ' ').slice(0, CATEGORY_MAX_LENGTH).trim() || 'General';
+}
+
+function canonicalCategory(raw) {
+  const cleaned = cleanCategoryValue(raw);
+  const existing = state.lists.find((item) => categoryKey(getListCategory(item)) === categoryKey(cleaned));
+  return existing ? getListCategory(existing) : cleaned;
+}
+
+function groupListsByCategory() {
+  const groups = new Map();
+  for (const list of state.lists) {
+    const label = getListCategory(list);
+    const key = categoryKey(label);
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, label, lists: [] };
+      groups.set(key, group);
+    }
+    group.lists.push(list);
+  }
+  return [...groups.values()];
+}
+
+function categorySuggestions(current = '') {
+  const seen = new Set();
+  const names = [];
+  for (const value of [...DEFAULT_CATEGORIES, ...state.lists.map((item) => getListCategory(item)), current]) {
+    const clean = cleanCategoryValue(value);
+    const key = categoryKey(clean);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(clean);
+  }
+  return names;
+}
+
+function categoryEyebrow(list, rest = '') {
+  return `<span class="category-badge">${esc(getListCategory(list))}</span><span class="dot-sep">/</span> ${esc(list.name)}${rest ? ` <span class="dot-sep">·</span> ${rest}` : ''}`;
 }
 
 function getChannelMeta(handle) {
@@ -528,7 +581,7 @@ function renderFetchPanel(list) {
     </div>
     <div class="fetch-grid">
       <div class="field fetch-channels">
-        <label for="channelInput">Channels in this list</label>
+        <label for="channelInput">Channels in this feed</label>
         <textarea id="channelInput" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="@channel_one, @channel_two&#10;or https://t.me/channel_one" ${fetching ? 'disabled' : ''}>${esc(textValue)}</textarea>
       </div>
       <div class="fetch-side">
@@ -598,7 +651,7 @@ function renderFeedRail(posts, list) {
       <a class="rail-ext" href="${attr(U.safeHttpUrl(meta.sourceUrl) || `https://t.me/s/${handle}`)}" target="_blank" rel="noopener noreferrer" aria-label="Open @${attr(handle)} on Telegram" title="Open public page on Telegram">${icon('arrowUpRight', 15)}</a>
     </li>`;
   }).join('');
-  return `<aside class="feed-rail" aria-label="List overview">
+  return `<aside class="feed-rail" aria-label="Feed overview">
     <section class="rail-card rail-stats">
       <div class="rail-title"><h2>At a glance</h2><span>${esc(list.name)}</span></div>
       <div class="stat-grid">
@@ -619,7 +672,7 @@ function renderFeedRail(posts, list) {
     </section>
     <section class="rail-card">
       <div class="rail-title"><h2>Channels</h2><span>${plural(list.channels.length, 'source')}</span></div>
-      ${channelRows ? `<ul class="rail-channels">${channelRows}</ul>` : '<p class="rail-empty">No channels in this list yet. Paste a few above.</p>'}
+      ${channelRows ? `<ul class="rail-channels">${channelRows}</ul>` : '<p class="rail-empty">No channels in this feed yet. Paste a few above.</p>'}
     </section>
   </aside>`;
 }
@@ -630,7 +683,7 @@ function renderFeed() {
   const last = lastFetchFor(list);
   const actions = exportButton();
   const head = pageHead({
-    eyebrow: `${esc(list.name)} <span class="dot-sep">·</span> ${plural(list.channels.length, 'channel')}`,
+    eyebrow: categoryEyebrow(list, plural(list.channels.length, 'channel')),
     title: 'The feed',
     sub: 'Everything your channels published, in one calm place. Newest first. Nothing refreshes unless you ask.',
     actions,
@@ -692,7 +745,7 @@ function renderTrending() {
   const posts = getListPosts(list);
   const trend = I.computeTrends(posts, new Date(), { historyDays: 6, limit: 12 });
   const head = pageHead({
-    eyebrow: `Across ${esc(list.name)} <span class="dot-sep">·</span> ${plural(trend.todayChannelCount, 'channel')} posting today`,
+    eyebrow: categoryEyebrow(list, `${plural(trend.todayChannelCount, 'channel')} posting today`),
     title: "What's moving today",
     sub: 'Names and topics that more of your channels are mentioning today than usual. DeSiTel compares today with each topic’s own recent baseline, not with a global trend feed.',
     actions: exportButton(),
@@ -804,15 +857,15 @@ function renderPopular() {
   const shown = all.slice(0, POPULAR_LIMIT);
   const copiesFolded = shown.reduce((sum, item) => sum + item.otherCopies, 0);
   const head = pageHead({
-    eyebrow: `Popular in ${esc(list.name)} <span class="dot-sep">·</span> ${plural(all.length, 'unique post')}`,
+    eyebrow: categoryEyebrow(list, plural(all.length, 'unique post')),
     title: 'Most viewed',
-    sub: 'The most-viewed posts across this list. Matching copies are folded into one entry, and view counts are what Telegram’s public page showed when the post was fetched.',
+    sub: 'The most-viewed posts across this feed. Matching copies are folded into one entry, and view counts are what Telegram’s public page showed when the post was fetched.',
     actions: exportButton(),
   });
   if (!posts.length) {
     return `${head}${renderEmptyState({ iconName: 'popular', title: 'Nothing to rank yet', body: 'Load some posts and the most-viewed ones will collect here, with duplicate copies shown once.', action: fetchCta('Fetch channels') })}`;
   }
-  if (!shown.length) return `${head}${renderEmptyState({ iconName: 'popular', title: 'No posts to rank', body: 'No loaded posts are available for this list.', action: fetchCta() })}`;
+  if (!shown.length) return `${head}${renderEmptyState({ iconName: 'popular', title: 'No posts to rank', body: 'No loaded posts are available for this feed.', action: fetchCta() })}`;
   const meta = `<div class="result-meta"><span>Showing the top ${Math.min(shown.length, POPULAR_LIMIT)} of ${plural(all.length, 'unique post')}.</span><span>${copiesFolded ? `${plural(copiesFolded, 'duplicate copy', 'duplicate copies')} folded in.` : 'No duplicate copies found.'} View counts can change on Telegram after fetching.</span></div>`;
   const cards = shown.map((post, index) => renderPostCard(post, {
     rank: index + 1,
@@ -830,13 +883,13 @@ function renderRandom() {
   const posts = getListPosts(list);
   const mix = I.randomMix(posts, state.ui.randomSeed, RANDOM_LIMIT);
   const head = pageHead({
-    eyebrow: `Random mix in ${esc(list.name)}`,
+    eyebrow: categoryEyebrow(list, 'Random mix'),
     title: 'A different corner each time',
     sub: 'A shuffled spread drawn in turn from across your channels, so one busy channel does not take over. Nothing here is ranked.',
     actions: `<button class="btn btn-primary" type="button" data-action="shuffle">${icon('random', 16)}<span>Shuffle again</span></button>${exportButton()}`,
   });
   if (!posts.length) {
-    return `${head}${renderEmptyState({ iconName: 'random', title: 'Nothing to shuffle yet', body: 'Once you have loaded posts, DeSiTel will deal you a fresh mix from across every channel in this list.', action: fetchCta('Fetch channels') })}`;
+    return `${head}${renderEmptyState({ iconName: 'random', title: 'Nothing to shuffle yet', body: 'Once you have loaded posts, DeSiTel will deal you a fresh mix from across every channel in this feed.', action: fetchCta('Fetch channels') })}`;
   }
   const counts = channelPostCounts(mix);
   const chips = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([channel, count]) => `<span class="mix-chip">${renderAvatar(channel, 'avatar-xs')}<span>@${esc(channel)}</span><small>${count}</small></span>`).join('');
@@ -852,9 +905,9 @@ function renderSpotlight() {
   const picks = I.spotlightByChannel(posts, list.channels);
   const filled = picks.filter((pick) => pick.post);
   const head = pageHead({
-    eyebrow: `Spotlight in ${esc(list.name)} <span class="dot-sep">·</span> ${plural(filled.length, 'channel pick')}`,
+    eyebrow: categoryEyebrow(list, plural(filled.length, 'channel pick')),
     title: 'Each channel’s own best',
-    sub: 'One standout post from every channel in this list: the most viewed when Telegram shows a count, otherwise the newest. Picks are made per channel, not across the whole list.',
+    sub: 'One standout post from every channel in this feed: the most viewed when Telegram shows a count, otherwise the newest. Picks are made per channel, not across the whole feed.',
     actions: exportButton(),
   });
   if (!posts.length) {
@@ -893,7 +946,7 @@ function searchContext() {
 }
 
 function renderSearchResultsHtml(context) {
-  const scopeLabel = state.ui.searchScope === 'all' ? 'all lists' : getActiveList().name;
+  const scopeLabel = state.ui.searchScope === 'all' ? 'all feeds' : getActiveList().name;
   if (!context.posts.length) {
     return renderEmptyState({ iconName: 'search', title: 'No posts to search yet', body: 'Load some channels first. Search runs on the posts loaded from the backend.', action: fetchCta('Fetch channels') });
   }
@@ -931,7 +984,7 @@ function renderSearchShell() {
       </div>
       <div class="search-controls">
         <label for="searchScope">Scope
-          <span class="select-wrap select-small"><select id="searchScope"><option value="list" ${scope === 'list' ? 'selected' : ''}>This list · ${plural(listCount, 'post')}</option><option value="all" ${scope === 'all' ? 'selected' : ''}>All lists · ${plural(allCount, 'post')}</option></select>${icon('chevronDown', 14)}</span>
+          <span class="select-wrap select-small"><select id="searchScope"><option value="list" ${scope === 'list' ? 'selected' : ''}>This feed · ${plural(listCount, 'post')}</option><option value="all" ${scope === 'all' ? 'selected' : ''}>All feeds · ${plural(allCount, 'post')}</option></select>${icon('chevronDown', 14)}</span>
         </label>
         <span class="search-sort">${icon('layers', 15)}<span>Oldest first</span></span>
       </div>
@@ -942,7 +995,7 @@ function renderSearchShell() {
 }
 
 function searchSummary(context) {
-  const scopeLabel = state.ui.searchScope === 'all' ? 'all lists' : getActiveList().name;
+  const scopeLabel = state.ui.searchScope === 'all' ? 'all feeds' : getActiveList().name;
   if (!context.query.trim()) {
     return { html: `<span>${plural(context.posts.length, 'post')} loaded in ${esc(scopeLabel)}.</span><span>Every word must match; results are ordered oldest first.</span>` };
   }
@@ -956,9 +1009,9 @@ function renderSearch() {
   const list = getActiveList();
   const { html } = renderSearchShell();
   const head = pageHead({
-    eyebrow: `Search in ${esc(list.name)}`,
+    eyebrow: categoryEyebrow(list),
     title: 'Look it up',
-    sub: 'Look through every post you have loaded in this list, oldest first. Search runs in this tab and adds no extra requests.',
+    sub: 'Look through every post you have loaded in this feed, oldest first. Search runs in this tab and adds no extra requests.',
     actions: exportButton(),
   });
   return `${head}${html}`;
@@ -1048,9 +1101,9 @@ function renderSuggested() {
   const forwardedCount = posts.filter((post) => post.isForwarded || post.forwardedFrom?.name).length;
   const hiddenCount = posts.filter((post) => post.forwardLookup?.hidden).length;
   const head = pageHead({
-    eyebrow: `Suggested for ${esc(list.name)}`,
+    eyebrow: categoryEyebrow(list),
     title: 'Channels worth a look',
-    sub: 'Public channels that the channels in this list forward from most often, ranked by how many of your channels pass them on. Evidence comes from the posts already saved here.',
+    sub: 'Public channels that the channels in this feed forward from most often, ranked by how many of your channels pass them on. Evidence comes from the posts already saved here.',
     actions: exportButton(),
   });
   if (!posts.length) {
@@ -1077,7 +1130,7 @@ function renderSuggested() {
     } else {
       const reason = hiddenCount && forwardedCount
         ? `DeSiTel found ${plural(forwardedCount, 'forwarded post')}, but Telegram did not reveal the source name for enough of them. This happens when a channel hides its forward link. Suggestions will improve when your channels forward from public channels.`
-        : `None of the loaded posts in this list is a forward. When your channels pass on posts from other public channels, they will show up here with evidence and counts.`;
+        : `None of the loaded posts in this feed is a forward. When your channels pass on posts from other public channels, they will show up here with evidence and counts.`;
       body = renderEmptyState({
         iconName: 'suggested',
         title: hiddenCount ? 'No named forward sources yet' : 'No forwards in this batch',
@@ -1095,7 +1148,7 @@ function renderSuggested() {
       }).join('');
       const sample = item.samplePost ? `<a class="suggest-example" href="${attr(U.safeHttpUrl(item.samplePost.url) || '#')}" target="_blank" rel="noopener noreferrer">${icon('external', 14)}<span>Example post</span></a>` : '';
       const action = item.handle
-        ? `<button class="btn btn-primary btn-sm" type="button" data-action="add-suggested" data-handle="${attr(item.handle)}">${icon('plus', 15)}<span>Add to list</span></button>`
+        ? `<button class="btn btn-primary btn-sm" type="button" data-action="add-suggested" data-handle="${attr(item.handle)}">${icon('plus', 15)}<span>Add to feed</span></button>`
         : `<button class="btn btn-secondary btn-sm" type="button" data-action="copy-text" data-text="${attr(item.name)}">${icon('copy', 15)}<span>Copy name</span></button>
            <a class="suggest-find" href="${attr(`https://www.google.com/search?q=${encodeURIComponent(`site:t.me/s "${item.name}"`)}`)}" target="_blank" rel="noopener noreferrer">Find handle ${icon('external', 13)}</a>`;
       return `<article class="suggest-card">
@@ -1199,19 +1252,26 @@ function navButton(view, { className = 'nav-item' } = {}) {
 }
 
 function renderSidebar() {
-  const list = getActiveList();
   const mainViews = ['feed', 'trending', 'popular', 'random', 'spotlight', 'search'];
-  const listRows = state.lists.map((item) => {
+  const renderListRow = (item) => {
     const active = item.id === state.activeListId;
-    return `<div class="list-row ${active ? 'is-active' : ''}">
+    return `<div class="list-row ${active ? 'is-active' : ''}" role="listitem">
       <button class="list-pick" type="button" data-action="switch-list" data-list-id="${attr(item.id)}" ${active ? 'aria-current="true"' : ''}>
         <span class="list-dot tone-${U.hashString(item.id) % 6}" aria-hidden="true"></span>
         <span class="list-name">${esc(item.name)}</span>
         <span class="list-count">${item.channels.length}</span>
       </button>
-      ${active ? `<button class="list-edit" type="button" data-action="edit-list" aria-label="Edit ${attr(item.name)}" title="Edit this list">${icon('edit', 15)}</button>` : ''}
+      ${active ? `<button class="list-edit" type="button" data-action="edit-list" aria-label="Edit ${attr(item.name)}" title="Edit this feed">${icon('edit', 15)}</button>` : ''}
     </div>`;
-  }).join('');
+  };
+  const categoryRows = groupListsByCategory().map((group) => `<section class="category-group" aria-label="${attr(group.label)} category">
+      <div class="category-head">
+        <span class="category-name">${esc(group.label)}</span>
+        <span class="category-size" title="${attr(plural(group.lists.length, 'feed'))}">${group.lists.length}</span>
+        <button class="category-edit" type="button" data-action="edit-category" data-category="${attr(group.label)}" aria-label="Rename category ${attr(group.label)}" title="Rename category">${icon('edit', 12)}</button>
+      </div>
+      <div class="list-group" role="list">${group.lists.map(renderListRow).join('')}</div>
+    </section>`).join('');
   return `<aside class="sidebar" id="sidebar" aria-label="DeSiTel navigation">
     <div class="sidebar-top">
       <button class="brand" type="button" data-action="navigate" data-view="feed" aria-label="DeSiTel home">
@@ -1220,12 +1280,12 @@ function renderSidebar() {
       </button>
       <button class="sidebar-close" type="button" data-action="close-sidebar" aria-label="Close navigation">${icon('close', 20)}</button>
     </div>
-    <nav class="sidebar-scroll" aria-label="Views and lists">
+    <nav class="sidebar-scroll" aria-label="Views and feeds">
       <div class="nav-label">Read</div>
       <div class="nav-group">${mainViews.map((view) => navButton(view)).join('')}</div>
-      <div class="nav-label nav-label-lists"><span>Your lists</span><button class="mini-add" type="button" data-action="new-list" aria-label="Create a new list" title="New list">${icon('plus', 15)}</button></div>
-      <div class="list-group" role="list">${listRows}</div>
-      <button class="new-list-btn" type="button" data-action="new-list">${icon('plus', 15)}<span>New list</span></button>
+      <div class="nav-label nav-label-lists"><span>Feeds by category</span><button class="mini-add" type="button" data-action="new-list" aria-label="Create a new feed" title="New feed">${icon('plus', 15)}</button></div>
+      <div class="category-list">${categoryRows}</div>
+      <button class="new-list-btn" type="button" data-action="new-list">${icon('plus', 15)}<span>New feed</span></button>
       <div class="nav-label">Discover</div>
       <div class="nav-group">${navButton('suggested')}</div>
     </nav>
@@ -1249,7 +1309,7 @@ function renderBottomNav() {
   ];
   return `<nav class="bottom-nav" aria-label="Quick navigation">
     ${items.map(([view, label]) => `<button class="bottom-item ${state.ui.view === view ? 'is-active' : ''}" type="button" data-action="navigate" data-view="${view}" ${state.ui.view === view ? 'aria-current="page"' : ''}>${icon(VIEW_ICONS[view], 21)}<span>${label}</span></button>`).join('')}
-    <button class="bottom-item ${runtime.sidebarOpen ? 'is-active' : ''}" type="button" data-action="open-sidebar">${icon('list', 21)}<span>Lists</span></button>
+    <button class="bottom-item ${runtime.sidebarOpen ? 'is-active' : ''}" type="button" data-action="open-sidebar">${icon('list', 21)}<span>Feeds</span></button>
   </nav>`;
 }
 
@@ -1260,6 +1320,8 @@ function renderTopbar() {
       <button class="menu-btn" type="button" data-action="open-sidebar" aria-label="Open navigation">${icon('menu', 21)}</button>
       <span class="mobile-brand" aria-hidden="true">DESITEL</span>
       <div class="crumbs" aria-label="Breadcrumb">
+        <span class="crumb-category">${esc(getListCategory(list))}</span>
+        <span class="crumb-sep" aria-hidden="true">/</span>
         <span class="crumb-list">${esc(list.name)}</span>
         <span class="crumb-sep" aria-hidden="true">/</span>
         <span class="crumb-view">${VIEW_LABELS[state.ui.view]}</span>
@@ -1795,8 +1857,8 @@ function openAboutModal() {
       </section>
       <section class="about-section">
         <div class="about-num">02</div>
-        <div><h3>Your lists live on this backend</h3>
-          <p>Channels, posts, archive marks and lists are saved by this DeSiTel backend in a server-side JSON store. Any tab or browser pointed at this app sees the same workspace. There is no account or login, so anyone who can open this deployment can read and change that workspace. Telegram pages are still read only when you press <strong>Get new posts</strong>; nothing is fetched in the background.</p>
+        <div><h3>Your feeds and categories live on this backend</h3>
+          <p>Channels, posts, archive marks, feeds and their topic categories are saved by this DeSiTel backend in a server-side JSON store. Any tab or browser pointed at this app sees the same workspace. There is no account or login, so anyone who can open this deployment can read and change that workspace. Telegram pages are still read only when you press <strong>Get new posts</strong>; nothing is fetched in the background.</p>
           <p>There are no analytics, cookies, ads or tracking pixels. Images load from Telegram’s public content network; fonts are bundled with the app. Archive buttons and suggestion links open third-party sites only when you click them.</p>
         </div>
       </section>
@@ -1807,9 +1869,9 @@ function openAboutModal() {
             <div><dt>Trending</dt><dd>Counts distinct channels that mention a name or two-word topic in post captions or link headlines. Compares today with the topic’s average across the previous six calendar days that have loaded posts. Needs at least two channels today and a rise of at least half a channel above its usual level. No AI model or external trend feed.</dd></div>
             <div><dt>Popular</dt><dd>Sorts by the view count shown on Telegram’s public page when the post was fetched. Posts with the same normalised text (or the same link preview when there is no caption) are folded into one entry, with the copy count shown.</dd></div>
             <div><dt>Random</dt><dd>Shuffles each channel’s posts, then deals from channels in turn so one busy source cannot dominate. Same shuffle until you press Shuffle again.</dd></div>
-            <div><dt>Spotlight</dt><dd>For every channel in the list, picks its most-viewed loaded post. If a channel shows no view counts, it falls back to that channel’s newest post.</dd></div>
+            <div><dt>Spotlight</dt><dd>For every channel in the feed, picks its most-viewed loaded post. If a channel shows no view counts, it falls back to that channel’s newest post.</dd></div>
             <div><dt>Search</dt><dd>Runs in the browser on the posts already loaded from the backend. Every word in the query must match text, link-preview copy, channel details, replies or forward credits. Results are always ordered oldest first.</dd></div>
-            <div><dt>Suggested</dt><dd>Reads forward credits from posts in the list, groups them by source channel, and ranks by how many of your channels pass that source on, then by the number of forwarded posts. Telegram hides some forward sources; DeSiTel only counts ones it can name.</dd></div>
+            <div><dt>Suggested</dt><dd>Reads forward credits from posts in the feed, groups them by source channel, and ranks by how many of your channels pass that source on, then by the number of forwarded posts. Telegram hides some forward sources; DeSiTel only counts ones it can name.</dd></div>
           </dl>
         </div>
       </section>
@@ -1831,12 +1893,13 @@ function openDataModal(preserveClearConfirm = false) {
   if (!preserveClearConfirm) runtime.clearConfirm = false;
   const postsCount = Object.keys(state.posts).length;
   const uniqueChannels = new Set(state.lists.flatMap((list) => list.channels)).size;
+  const categoryCount = new Set(state.lists.map((list) => categoryKey(getListCategory(list)))).size;
   const archiveCount = Object.keys(state.archived).length;
   const storage = storageInfo || publicInfo();
   const clearLabel = runtime.clearConfirm ? 'Click again to clear everything' : 'Clear saved data';
   openModal({
     title: 'Backup & saved data',
-    subtitle: 'Your lists, posts and archive marks are stored on this deployment’s backend. Keep a backup before clearing data or moving to another deployment.',
+    subtitle: 'Your feeds, categories, posts and archive marks are stored on this deployment’s backend. Keep a backup before clearing data or moving to another deployment.',
     size: 'modal-medium',
     bodyHtml: `<div class="data-modal">
       <div class="storage-card ${storage.persistent ? 'is-persistent' : 'is-session'}">
@@ -1844,7 +1907,7 @@ function openDataModal(preserveClearConfirm = false) {
         <div><strong>${esc(storage.label)}</strong><p>${esc(storage.description || 'Backend storage.')}</p></div>
       </div>
       <div class="data-stats">
-        <div><strong>${state.lists.length}</strong><span>lists</span></div>
+        <div><strong>${categoryCount} / ${state.lists.length}</strong><span>categories / feeds</span></div>
         <div><strong>${uniqueChannels}</strong><span>channels followed</span></div>
         <div><strong>${postsCount}</strong><span>posts saved</span></div>
         <div><strong>${archiveCount}</strong><span>archive marks</span></div>
@@ -1855,9 +1918,9 @@ function openDataModal(preserveClearConfirm = false) {
           <input id="restoreInput" type="file" accept=".json,application/json" aria-label="Restore a DeSiTel backup file">
         </label>
       </div>
-      <p class="data-hint">Backups include every list, saved post, channel detail and archive mark. Restoring replaces what is currently saved in DeSiTel. The backup file is read in your browser and never uploaded to the backend.</p>
+      <p class="data-hint">Backups include every category, feed, saved post, channel detail and archive mark. Restoring replaces what is currently saved in DeSiTel. The backup file is read in your browser and never uploaded to the backend.</p>
       <div class="danger-zone">
-        <div><strong>Start over</strong><span>Removes saved posts, custom lists and archive marks, then restores the starter list.</span></div>
+        <div><strong>Start over</strong><span>Removes saved posts, custom feeds and archive marks, then restores the starter feed.</span></div>
         <button class="btn btn-danger ${runtime.clearConfirm ? 'is-armed' : ''}" type="button" data-action="clear-data">${icon('trash', 16)}<span>${esc(clearLabel)}</span></button>
       </div>
       <div class="modal-error-slot" aria-live="polite"></div>
@@ -1894,7 +1957,7 @@ async function handleRestoreFile(input) {
     await persistNow();
     renderApp();
     scrollToTop();
-    showToast(`Backup restored: ${plural(state.lists.length, 'list')} and ${plural(Object.keys(state.posts).length, 'post')}.`, 'success');
+    showToast(`Backup restored: ${plural(state.lists.length, 'feed')} and ${plural(Object.keys(state.posts).length, 'post')}.`, 'success');
   } catch (error) {
     showModalError(error?.message === 'too large' ? 'That backup file is larger than 12 MB and was not restored.' : 'That file is not a readable DeSiTel backup. Nothing was changed.');
   } finally {
@@ -1921,7 +1984,7 @@ async function clearAllLocalData() {
   await persistNow();
   renderApp();
   scrollToTop();
-  showToast('Saved data cleared. The starter list is back.', 'success');
+  showToast('Saved data cleared. The starter feed is back.', 'success');
 }
 
 function openListModal(mode) {
@@ -1931,42 +1994,51 @@ function openListModal(mode) {
   runtime.deleteArmed = false;
   const body = `<form id="listForm" class="form-stack" novalidate>
     <div class="field">
-      <label for="listNameInput">List name</label>
+      <label for="listNameInput">Feed name</label>
       <input id="listNameInput" name="listName" type="text" maxlength="44" autocomplete="off" value="${isEdit ? attr(list.name) : ''}" placeholder="e.g. Cyber policy, Germany, AI watch" data-autofocus required>
-      <span class="field-hint">${isEdit ? `${plural(list.channels.length, 'channel')} · ${plural(getListPosts(list).length, 'saved post')}` : 'Give this topic a short name. You can add channels on the next step.'}</span>
+      <span class="field-hint">${isEdit ? `${plural(list.channels.length, 'channel')} · ${plural(getListPosts(list).length, 'saved post')}` : 'Give this feed a short name. You can add channels on the next step.'}</span>
+    </div>
+    <div class="field">
+      <label for="listCategoryInput">Category</label>
+      <input id="listCategoryInput" name="listCategory" type="text" maxlength="${CATEGORY_MAX_LENGTH}" autocomplete="off" list="listCategoryOptions" value="${attr(getListCategory(list))}" placeholder="e.g. Geopolitics or Cybersecurity">
+      <datalist id="listCategoryOptions">${categorySuggestions(getListCategory(list)).map((name) => `<option value="${attr(name)}"></option>`).join('')}</datalist>
+      <span class="field-hint">Pick an existing category or type a new one. Feeds in the same category are grouped in the sidebar.</span>
     </div>
     <div id="listFormError" class="form-error" role="alert"></div>
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" data-action="close-modal">Cancel</button>
-      <button class="btn btn-primary" type="submit">${isEdit ? 'Save name' : 'Create list'}</button>
+      <button class="btn btn-primary" type="submit">${isEdit ? 'Save feed' : 'Create feed'}</button>
     </div>
     ${isEdit ? `<div class="danger-zone">
-      <div><strong>Delete this list</strong><span>Its posts stay in the saved workspace for other lists, but this list, its channel selection and its view history are removed.</span></div>
-      <button class="btn btn-danger" type="button" data-action="request-delete-list">${icon('trash', 16)}<span>Delete list</span></button>
+      <div><strong>Delete this feed</strong><span>Its posts stay in the saved workspace for other feeds, but this feed, its channel selection and its view history are removed.</span></div>
+      <button class="btn btn-danger" type="button" data-action="request-delete-list">${icon('trash', 16)}<span>Delete feed</span></button>
     </div>` : ''}
   </form>`;
   openModal({
-    title: isEdit ? 'Edit list' : 'New list',
-    subtitle: isEdit ? 'Rename this list or remove it.' : 'A separate reading pile for another topic.',
+    title: isEdit ? 'Edit feed' : 'New feed',
+    subtitle: isEdit ? 'Change this feed’s name or category, or remove it.' : 'A separate reading pile. Put it in an existing topic category or start a new one.',
     size: 'modal-small',
     bodyHtml: body,
     onMount(modal) {
       const form = modal.querySelector('#listForm');
       const input = modal.querySelector('#listNameInput');
+      const categoryInput = modal.querySelector('#listCategoryInput');
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         const name = input.value.trim().replace(/\s+/g, ' ').slice(0, 44);
+        const category = canonicalCategory(categoryInput.value);
         const errorEl = modal.querySelector('#listFormError');
         if (!name) {
-          errorEl.textContent = 'Give the list a name first.';
+          errorEl.textContent = 'Give the feed a name first.';
           input.focus();
           return;
         }
         if (isEdit) {
           getActiveList().name = name;
+          getActiveList().category = category;
         } else {
           const id = `l_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-          state.lists.push({ id, name, channels: [], starter: false, createdAt: new Date().toISOString() });
+          state.lists.push({ id, name, category, channels: [], starter: false, createdAt: new Date().toISOString() });
           state.activeListId = id;
           state.ui.view = 'feed';
           state.ui.searchQuery = '';
@@ -1976,7 +2048,57 @@ function openListModal(mode) {
         persistNow();
         renderApp();
         scrollToTop();
-        showToast(isEdit ? 'List renamed.' : `Created “${name}”. Paste or add some channels to get started.`, 'success');
+        showToast(isEdit ? 'Feed updated.' : `Created “${name}” in ${category}. Paste or add some channels to get started.`, 'success');
+      });
+    },
+  });
+}
+
+function openCategoryModal(categoryName) {
+  const key = categoryKey(categoryName);
+  const affected = state.lists.filter((item) => categoryKey(getListCategory(item)) === key);
+  if (!affected.length) return;
+  const current = getListCategory(affected[0]);
+  const body = `<form id="categoryForm" class="form-stack" novalidate>
+    <div class="field">
+      <label for="categoryNameInput">Category name</label>
+      <input id="categoryNameInput" name="categoryName" type="text" maxlength="${CATEGORY_MAX_LENGTH}" autocomplete="off" value="${attr(current)}" placeholder="e.g. Geopolitics or Cybersecurity" data-autofocus required>
+      <span class="field-hint">${plural(affected.length, 'feed')} ${affected.length === 1 ? 'uses' : 'use'} this category. Renaming moves all of them together; using an existing name merges the groups.</span>
+    </div>
+    <div id="categoryFormError" class="form-error" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" data-action="close-modal">Cancel</button>
+      <button class="btn btn-primary" type="submit">Save category</button>
+    </div>
+  </form>`;
+  openModal({
+    title: 'Rename category',
+    subtitle: 'Change the topic label for every feed in this group.',
+    size: 'modal-small',
+    bodyHtml: body,
+    onMount(modal) {
+      const form = modal.querySelector('#categoryForm');
+      const input = modal.querySelector('#categoryNameInput');
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const errorEl = modal.querySelector('#categoryFormError');
+        if (!input.value.trim()) {
+          errorEl.textContent = 'Give the category a name first.';
+          input.focus();
+          return;
+        }
+        const clean = cleanCategoryValue(input.value);
+        const mergeTarget = state.lists.find((item) => categoryKey(getListCategory(item)) !== key && categoryKey(getListCategory(item)) === categoryKey(clean));
+        const next = mergeTarget ? getListCategory(mergeTarget) : clean;
+        if (next === current) {
+          closeModal(false);
+          return;
+        }
+        for (const item of affected) item.category = next;
+        closeModal(false);
+        persistNow();
+        renderApp();
+        showToast(mergeTarget ? `Moved ${plural(affected.length, 'feed')} into “${next}”.` : `Category renamed to “${next}”.`, 'success');
       });
     },
   });
@@ -1986,7 +2108,7 @@ async function deleteListFromModal() {
   const list = getActiveList();
   state.lists = state.lists.filter((item) => item.id !== list.id);
   if (!state.lists.length) {
-    state.lists.push({ id: 'starter', name: 'My watchlist', channels: [], starter: false, createdAt: new Date().toISOString() });
+    state.lists.push({ id: 'starter', name: 'My watchlist', category: getListCategory(list), channels: [], starter: false, createdAt: new Date().toISOString() });
   }
   if (!state.lists.some((item) => item.id === state.activeListId)) state.activeListId = state.lists[0].id;
   state.ui.view = 'feed';
@@ -1997,7 +2119,7 @@ async function deleteListFromModal() {
   await persistNow();
   renderApp();
   scrollToTop();
-  showToast(`Deleted “${list.name}”. Saved posts remain for any other list using them.`, 'default');
+  showToast(`Deleted “${list.name}”. Saved posts remain for any other feed using them.`, 'default');
 }
 
 /* ------------------------------------------------------------------ */
@@ -2037,7 +2159,7 @@ function handleModalAction(element, event) {
         if (element.isConnected) {
           element.classList.remove('is-armed');
           const span = element.querySelector('span');
-          if (span) span.textContent = 'Delete list';
+          if (span) span.textContent = 'Delete feed';
         }
       }, 4000);
     } else {
@@ -2085,6 +2207,10 @@ function onAppClick(event) {
     case 'edit-list':
       event.preventDefault();
       openListModal('edit');
+      break;
+    case 'edit-category':
+      event.preventDefault();
+      openCategoryModal(element.dataset.category || '');
       break;
     case 'get-posts':
       event.preventDefault();

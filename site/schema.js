@@ -2,6 +2,8 @@ const ALLOWED_VIEWS = ['feed', 'trending', 'popular', 'random', 'spotlight', 'se
 const ALLOWED_LOOKBACKS = [1, 3, 7, 30, 0];
 const RESERVED_HANDLES = new Set(['joinchat', 'addstickers', 'proxy', 'socks', 'share', 'iv', 'login', 'confirmphone']);
 
+const MAX_CATEGORY_LENGTH = 32;
+
 export const STARTER_CHANNELS = [
   'spiegelonline',
   'tagesschau',
@@ -20,6 +22,7 @@ export function freshState() {
     lists: [{
       id: 'starter',
       name: 'Signal desk',
+      category: 'General',
       channels: [...STARTER_CHANNELS],
       starter: true,
       createdAt: now,
@@ -37,6 +40,13 @@ export function freshState() {
       lastFetch: null,
     },
   };
+}
+
+function cleanCategory(input) {
+  const value = typeof input === 'string'
+    ? input.trim().replace(/\s+/g, ' ').slice(0, MAX_CATEGORY_LENGTH).trim()
+    : '';
+  return value || 'General';
 }
 
 function cleanChannels(input) {
@@ -65,9 +75,11 @@ export function normalizeState(raw) {
     while (seenIds.has(id)) id = `${id}_${lists.length + 1}`;
     seenIds.add(id);
     const name = String(source.name || 'Untitled list').trim().slice(0, 44) || 'Untitled list';
+    const category = cleanCategory(source.category);
     lists.push({
       id,
       name,
+      category,
       channels: cleanChannels(source.channels),
       starter: Boolean(source.starter),
       createdAt: source.createdAt || new Date().toISOString(),

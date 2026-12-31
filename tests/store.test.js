@@ -9,6 +9,7 @@ test('freshState starts with one ready-to-try list and no posts', () => {
   assert.equal(state.lists.length, 1);
   assert.equal(state.lists[0].id, 'starter');
   assert.equal(state.lists[0].name, 'Signal desk');
+  assert.equal(state.lists[0].category, 'General');
   assert.equal(state.lists[0].starter, true);
   assert.deepEqual(state.lists[0].channels, STARTER_CHANNELS);
   assert.equal(state.activeListId, 'starter');
@@ -35,11 +36,12 @@ test('normalizeState repairs lists, channels and active selection', () => {
       {
         id: 'alpha',
         name: '  EU & AI  ',
+        category: '  Cyber   Security  ',
         channels: ['@NetBlocks', 'netblocks', 'bad handle', 'https://t.me/verge', 'ok_channel', 'joinchat', 'ab'],
         starter: 1,
       },
-      { id: 'alpha', name: '', channels: 'nope' },
-      { id: '', name: 'A very long list name that should be cut down to the allowed length', channels: [] },
+      { id: 'alpha', name: '', category: 42, channels: 'nope' },
+      { id: '', name: 'A very long list name that should be cut down to the allowed length', category: 'A very long category name that should be cut down', channels: [] },
     ],
     activeListId: 'missing',
     posts: {
@@ -66,14 +68,17 @@ test('normalizeState repairs lists, channels and active selection', () => {
 
   const [first, second, third] = normalized.lists;
   assert.equal(first.name, 'EU & AI');
+  assert.equal(first.category, 'Cyber Security');
   assert.deepEqual(first.channels, ['netblocks', 'ok_channel']);
   assert.equal(first.starter, true);
 
   assert.equal(second.id, 'alpha_2');
   assert.equal(second.name, 'Untitled list');
+  assert.equal(second.category, 'General');
   assert.deepEqual(second.channels, []);
 
   assert.equal(third.name.length, 44);
+  assert.equal(third.category.length, 32);
   assert.equal(normalized.activeListId, 'alpha');
 
   assert.equal(normalized.posts['netblocks/1'].text, 'kept');
@@ -88,6 +93,18 @@ test('normalizeState repairs lists, channels and active selection', () => {
   assert.equal(normalized.ui.searchScope, 'list');
   assert.equal(normalized.ui.randomSeed, 4294967295);
   assert.equal(normalized.ui.lastFetch, null);
+});
+
+test('normalizeState assigns legacy lists without a category to General', () => {
+  const normalized = normalizeState({
+    lists: [
+      { id: 'legacy', name: 'Legacy watchlist', channels: ['netblocks'] },
+      { id: 'blank', name: 'Blank category', category: '   ', channels: [] },
+    ],
+  });
+  assert.ok(normalized);
+  assert.equal(normalized.lists[0].category, 'General');
+  assert.equal(normalized.lists[1].category, 'General');
 });
 
 test('normalizeState keeps valid UI preferences and last fetch summaries', () => {

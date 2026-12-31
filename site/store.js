@@ -1,12 +1,12 @@
-import { loadAppState, saveAppState, clearAppState } from './api.js?v=7';
-import { normalizeState } from './schema.js?v=7';
+import { loadAppState, saveAppState, clearAppState } from './api.js?v=8';
+import { normalizeState } from './schema.js?v=8';
 
-export { STARTER_CHANNELS, freshState, normalizeState } from './schema.js?v=7';
+export { STARTER_CHANNELS, freshState, normalizeState } from './schema.js?v=8';
 
 const BACKEND_INFO = {
   kind: 'backend',
   label: 'Saved to backend',
-  description: 'Lists, posts and archive marks are saved on this DeSiTel backend. Any tab or browser pointed at this app sees the same workspace.',
+  description: 'Feeds, categories, posts and archive marks are saved on this DeSiTel backend. Any tab or browser pointed at this app sees the same workspace.',
   persistent: true,
 };
 

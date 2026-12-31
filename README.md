@@ -1,6 +1,6 @@
 # DeSiTel — DeSinformation Telegram Reader & WatchList
 
-DeSiTel (short for **DeSinformation Telegram**) is an unofficial reader and watchlist for public Telegram channels. Paste the channels you want to follow, choose how far back to look, and press **Get new posts**. DeSiTel reads the public preview pages at `t.me/s/<channel>` and saves the posts, lists and archive marks in a backend workspace, so they survive reloads and show up in any tab or browser pointed at the same backend. No account is needed.
+DeSiTel (short for **DeSinformation Telegram**) is an unofficial reader and watchlist for public Telegram channels. Paste the channels you want to follow, choose how far back to look, and press **Get new posts**. DeSiTel reads the public preview pages at `t.me/s/<channel>` and saves the posts, categorized feeds and archive marks in a backend workspace, so they survive reloads and show up in any tab or browser pointed at the same backend. No account is needed.
 
 ## Run locally
 
@@ -36,19 +36,20 @@ Telegram fetches happen only when you press **Get new posts**, look up hidden fo
 
 ## Views
 
-- **Feed** — every loaded post in the active list, newest first.
+- **Feed** — every loaded post in the active feed, newest first.
 - **Trending** — names and two-word topics mentioned by more distinct channels today than their recent per-topic baseline, with a new-topic lift and signal chart.
 - **Popular** — the most-viewed posts, folding matching copies into one entry.
 - **Random** — a deterministic, channel-balanced shuffle; press Shuffle again for another mix.
 - **Spotlight** — each channel's own most-viewed post, falling back to its newest.
 
-## Lists, search and data
+## Feeds, categories, search and data
 
-- **Lists** keep separate channel selections and views. Posts are stored once in the workspace and reused across lists; deleting a list does not delete the saved posts.
+- **Feeds** keep separate channel selections and views. Each feed belongs to one topic category such as Geopolitics or Cybersecurity. Categories group feeds in the sidebar and can be renamed or merged from the category header. Posts are stored once in the workspace and reused across feeds; deleting a feed does not delete the saved posts.
+- **Categories** are editable in the feed editor. Type an existing name to file the feed there, or type a new name to create a category. Older workspaces and backups without categories are placed in **General**.
 - **Search** scans loaded posts in the browser, oldest first. Short tokens match whole words; longer tokens can match inside words. Every word must match.
-- **Suggested** groups forward credits already saved from the list, and can check recent hidden forward credits on demand. Only sources Telegram exposes or confirms are counted.
+- **Suggested** groups forward credits already saved from the feed, and can check recent hidden forward credits on demand. Only sources Telegram exposes or confirms are counted.
 - **Archive** opens `archive.ph` in a new tab with the post URL. archive.ph may ask for a human check; DeSiTel records only that you asked to archive the post and when.
-- **Backup** downloads every list, post, channel detail and archive mark as JSON. Restore reads the file in the browser and replaces the saved workspace. Backups exported before the rename are still accepted.
+- **Backup** downloads every category, feed, post, channel detail and archive mark as JSON. Restore reads the file in the browser and replaces the saved workspace. Backups exported before the rename are still accepted.
 
 ## Data backend
 
