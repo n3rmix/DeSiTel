@@ -1,6 +1,6 @@
 import {
   addDays, dayKey, parseDate, parseDateValue, shortDate, shortDay, dateFromDayKey,
-} from './utils.js?v=8';
+} from './utils.js?v=9';
 
 const STOP_WORDS = new Set(`
 the a an and or but if then than so because as of to in on at for with from by about into over after before between under above

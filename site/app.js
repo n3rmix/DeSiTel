@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js?v=8';
-import { fetchChannelPage, fetchForwardCredit } from './api.js?v=8';
-import * as U from './utils.js?v=8';
-import * as I from './insights.js?v=8';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=8';
-import { toCsv, downloadTextFile } from './csv.js?v=8';
+} from './store.js?v=9';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=9';
+import * as U from './utils.js?v=9';
+import * as I from './insights.js?v=9';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=9';
+import { toCsv, downloadTextFile } from './csv.js?v=9';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -574,7 +574,7 @@ function renderFetchPanel(list) {
   return `<section class="fetch-panel" id="fetchPanel" aria-labelledby="fetchTitle">
     <div class="fetch-head">
       <div>
-        <div class="section-kicker">Public pages, on demand</div>
+        <div class="section-kicker">Collection tasking · public pages</div>
         <h2 id="fetchTitle">Get new posts</h2>
       </div>
       <p>Paste @handles or t.me links. DeSiTel reads them only when you click.</p>
@@ -685,13 +685,13 @@ function renderFeed() {
   const head = pageHead({
     eyebrow: categoryEyebrow(list, plural(list.channels.length, 'channel')),
     title: 'The feed',
-    sub: 'Everything your channels published, in one calm place. Newest first. Nothing refreshes unless you ask.',
+    sub: 'Public-channel reporting assembled on demand. Newest first. Nothing refreshes unless you ask.',
     actions,
   });
   const panel = renderFetchPanel(list);
   if (!posts.length) {
     const hasFetched = Boolean(last);
-    const title = hasFetched ? 'Nothing landed in this window' : 'Your reading pile starts with one click';
+    const title = hasFetched ? 'Nothing landed in this window' : 'Start a source file with one collection run';
     const body = hasFetched
       ? `No posts were published in the selected time range${last.errors?.length ? ', or some channels could not be read' : ''}. Try going back further, or check the handles above. Your saved posts are still here.`
       : 'Paste the public channels you want to follow above, choose how far back to go, then press <strong>Get new posts</strong>. Fetched posts are saved to the DeSiTel backend, so they follow you across tabs and sessions.';
@@ -702,8 +702,8 @@ function renderFeed() {
           <h2>${title}</h2>
           <p>${body}</p>
           <ol class="empty-steps">
-            <li><span>1</span><div><strong>Paste channels</strong><small>@handles or t.me links, commas or new lines</small></div></li>
-            <li><span>2</span><div><strong>Pick a window</strong><small>From the last day to everything Telegram exposes</small></div></li>
+            <li><span>1</span><div><strong>Paste sources</strong><small>@handles or t.me links, commas or new lines</small></div></li>
+            <li><span>2</span><div><strong>Set the lookback</strong><small>From the last day to everything Telegram exposes</small></div></li>
             <li><span>3</span><div><strong>Press Get new posts</strong><small>Only public pages, only when you click</small></div></li>
           </ol>
         </div>
@@ -1276,17 +1276,17 @@ function renderSidebar() {
     <div class="sidebar-top">
       <button class="brand" type="button" data-action="navigate" data-view="feed" aria-label="DeSiTel home">
         <span class="brand-word">DESITEL</span>
-        <span class="brand-sub">DeSinformation Telegram</span>
+        <span class="brand-sub">Open-source intelligence desk</span>
       </button>
       <button class="sidebar-close" type="button" data-action="close-sidebar" aria-label="Close navigation">${icon('close', 20)}</button>
     </div>
     <nav class="sidebar-scroll" aria-label="Views and feeds">
-      <div class="nav-label">Read</div>
+      <div class="nav-label">Desk</div>
       <div class="nav-group">${mainViews.map((view) => navButton(view)).join('')}</div>
-      <div class="nav-label nav-label-lists"><span>Feeds by category</span><button class="mini-add" type="button" data-action="new-list" aria-label="Create a new feed" title="New feed">${icon('plus', 15)}</button></div>
+      <div class="nav-label nav-label-lists"><span>Feeds / categories</span><button class="mini-add" type="button" data-action="new-list" aria-label="Create a new feed" title="New feed">${icon('plus', 15)}</button></div>
       <div class="category-list">${categoryRows}</div>
       <button class="new-list-btn" type="button" data-action="new-list">${icon('plus', 15)}<span>New feed</span></button>
-      <div class="nav-label">Discover</div>
+      <div class="nav-label">Source discovery</div>
       <div class="nav-group">${navButton('suggested')}</div>
     </nav>
     <div class="sidebar-foot">
@@ -1295,7 +1295,7 @@ function renderSidebar() {
         <div><strong>Private by design</strong><span>No account. No tracking. No ads.</span></div>
       </div>
       <button class="sidebar-how" type="button" data-action="open-about"><span>How DeSiTel works</span>${icon('arrowUpRight', 15)}</button>
-      <div class="sidebar-version">Unofficial · public channels only</div>
+      <div class="sidebar-version">Unofficial OSINT desk · public sources</div>
     </div>
   </aside>`;
 }
@@ -1320,6 +1320,8 @@ function renderTopbar() {
       <button class="menu-btn" type="button" data-action="open-sidebar" aria-label="Open navigation">${icon('menu', 21)}</button>
       <span class="mobile-brand" aria-hidden="true">DESITEL</span>
       <div class="crumbs" aria-label="Breadcrumb">
+        <span class="crumb-root">OSINT</span>
+        <span class="crumb-sep" aria-hidden="true">/</span>
         <span class="crumb-category">${esc(getListCategory(list))}</span>
         <span class="crumb-sep" aria-hidden="true">/</span>
         <span class="crumb-list">${esc(list.name)}</span>
@@ -2016,7 +2018,7 @@ function openListModal(mode) {
   </form>`;
   openModal({
     title: isEdit ? 'Edit feed' : 'New feed',
-    subtitle: isEdit ? 'Change this feed’s name or category, or remove it.' : 'A separate reading pile. Put it in an existing topic category or start a new one.',
+    subtitle: isEdit ? 'Change this feed’s name or category, or remove it.' : 'A separate source file. Put it in an existing topic category or start a new one.',
     size: 'modal-small',
     bodyHtml: body,
     onMount(modal) {
