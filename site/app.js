@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js?v=9';
-import { fetchChannelPage, fetchForwardCredit } from './api.js?v=9';
-import * as U from './utils.js?v=9';
-import * as I from './insights.js?v=9';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=9';
-import { toCsv, downloadTextFile } from './csv.js?v=9';
+} from './store.js?v=10';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=10';
+import * as U from './utils.js?v=10';
+import * as I from './insights.js?v=10';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=10';
+import { toCsv, downloadTextFile } from './csv.js?v=10';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');

@@ -1,4 +1,4 @@
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '']);
+const HOSTED_DIRECT_FILE_PATH = '/web/direct-files/';
 
 export class ApiError extends Error {
   constructor(message, { code = 'request_failed', status = 0 } = {}) {
@@ -9,23 +9,24 @@ export class ApiError extends Error {
   }
 }
 
-function resolveApiBase() {
-  const raw = typeof window !== 'undefined' ? window.__API_BASE__ : '';
-  const unresolved = typeof raw === 'string' && raw.startsWith('__PORT_');
-  const local = typeof location === 'undefined' || LOCAL_HOSTS.has(location.hostname) || location.protocol === 'file:';
-  if (unresolved && !local) {
-    throw new ApiError('DeSiTel is not connected to its backend yet. Reload the page or reopen the preview.', { code: 'api_unconfigured' });
+export function resolveApiBase(
+  raw = typeof window !== 'undefined' ? window.__API_BASE__ : '',
+  loc = typeof location !== 'undefined' ? location : null,
+) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value.startsWith('__PORT_')) return value.replace(/\/+$/, '');
+
+  // Local servers serve the site and API from the same origin, regardless of
+  // the hostname or address used to open them. Hosted previews keep the
+  // helper proxy beside the direct-files path.
+  const port = value.match(/^__PORT_(\d+)__$/)?.[1];
+  if (port && loc && (loc.pathname || '').includes(HOSTED_DIRECT_FILE_PATH)) {
+    return 'port/' + port;
   }
-  if (unresolved) return '';
-  return String(raw || '').replace(/\/+$/, '');
+  return '';
 }
 
-let API_BASE = '';
-try {
-  API_BASE = resolveApiBase();
-} catch {
-  API_BASE = '__UNCONFIGURED__';
-}
+let API_BASE = resolveApiBase();
 
 async function request(path, { method = 'GET', body = null, timeoutMs = 20000 } = {}) {
   if (API_BASE === '__UNCONFIGURED__') {
