@@ -17,6 +17,8 @@ const DATA_FILE = process.env.DESITEL_DATA_FILE
 const stateStore = createStateStore(DATA_FILE);
 const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
+const asyncHandler = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', true);
@@ -61,7 +63,7 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true, service: 'desitel-backend', storage: true, storageType: 'json-file' });
 });
 
-app.get('/api/state', async (req, res, next) => {
+app.get('/api/state', asyncHandler(async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!allowStateRequest(ipKey(req))) {
     return res.status(429).json({ ok: false, error: 'rate_limited', message: 'Too many state requests in a short time. Please wait a minute and try again.' });
@@ -76,9 +78,9 @@ app.get('/api/state', async (req, res, next) => {
   } catch (error) {
     return next(error);
   }
-});
+}));
 
-app.put('/api/state', async (req, res, next) => {
+app.put('/api/state', asyncHandler(async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!allowStateRequest(ipKey(req))) {
     return res.status(429).json({ ok: false, error: 'rate_limited', message: 'Too many state requests in a short time. Please wait a minute and try again.' });
@@ -97,9 +99,9 @@ app.put('/api/state', async (req, res, next) => {
   } catch (error) {
     return next(error);
   }
-});
+}));
 
-app.delete('/api/state', async (req, res, next) => {
+app.delete('/api/state', asyncHandler(async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!allowStateRequest(ipKey(req))) {
     return res.status(429).json({ ok: false, error: 'rate_limited', message: 'Too many state requests in a short time. Please wait a minute and try again.' });
@@ -110,7 +112,7 @@ app.delete('/api/state', async (req, res, next) => {
   } catch (error) {
     return next(error);
   }
-});
+}));
 
 function compactCount(value) {
   if (!value) return null;
@@ -170,12 +172,12 @@ function parsePost($, node, username) {
   const rawTextHtml = textEl.length ? textEl.html() || '' : '';
   const cleanHtml = sanitizeHtml(rawTextHtml, {
     allowedTags: ['a', 'b', 'strong', 'i', 'em', 'u', 's', 'del', 'code', 'pre', 'br', 'blockquote', 'span'],
-    allowedAttributes: { a: ['href'], span: ['class'] },
+    allowedAttributes: { a: ['href', 'target', 'rel'], span: ['class'] },
     allowedSchemes: ['http', 'https', 'tg', 'mailto'],
     allowedSchemesAppliedToAttributes: ['href'],
     transformTags: {
       a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'nofollow noopener noreferrer' }),
-      'tg-spoiler': { tagName: 'span', attribs: { class: 'spoiler' } },
+      'tg-spoiler': sanitizeHtml.simpleTransform('span', { class: 'spoiler' }),
     },
   }).trim();
   const $text = cheerio.load(`<div id="t">${cleanHtml}</div>`, null, false);
@@ -324,7 +326,7 @@ export function parseChannelPage(html, requestedUsername) {
   };
 }
 
-app.get('/api/channel/:name', async (req, res) => {
+app.get('/api/channel/:name', asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!allowRequest(ipKey(req))) {
     return res.status(429).json({ ok: false, error: 'rate_limited', message: 'Too many fetches in a short time. Please wait a minute and try again.' });
@@ -381,7 +383,7 @@ app.get('/api/channel/:name', async (req, res) => {
     posts: parsed.posts,
     nextBefore: parsed.nextBefore,
   });
-});
+}));
 
 function forwardHandle(name, href) {
   const fromHref = String(href || '').match(/(?:t\.me|telegram\.me)\/([A-Za-z0-9_]{3,64})(?:[/?#]|$)/i);
@@ -394,7 +396,7 @@ function forwardHandle(name, href) {
 // The single-post embed usually carries it, but only when the request is not
 // served from a stale cache. This endpoint is stateless and is called only for
 // forwarded posts already loaded into the saved workspace.
-app.get('/api/forward/:name/:id', async (req, res) => {
+app.get('/api/forward/:name/:id', asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!allowRequest(ipKey(req))) {
     return res.status(429).json({ ok: false, error: 'rate_limited', message: 'Too many fetches in a short time. Please wait a minute and try again.' });
@@ -443,7 +445,7 @@ app.get('/api/forward/:name/:id', async (req, res) => {
     },
     hidden: false,
   });
-});
+}));
 
 // Static site (development convenience). In the hosted preview these files are
 // served from the deployment edge and /api requests are forwarded to this port.

@@ -27,6 +27,58 @@ test('parseChannelPage returns no older cursor when only a newer control exists'
   assert.equal(parseChannelPage(html, 'demo').nextBefore, null);
 });
 
+test('parseChannelPage sanitizes tg-spoiler posts instead of throwing', () => {
+  const html = page(`
+    <div class="tgme_widget_message_wrap">
+      <div class="tgme_widget_message" data-post="demo/42">
+        <time datetime="2026-12-31T10:00:00+00:00"></time>
+        <div class="tgme_widget_message_text">Public <tg-spoiler>spoiler</tg-spoiler> <a href="https://example.com">link</a></div>
+      </div>
+    </div>
+  `);
+  const parsed = parseChannelPage(html, 'demo');
+  assert.equal(parsed.posts.length, 1);
+  assert.equal(parsed.posts[0].text, 'Public spoiler link');
+  assert.match(parsed.posts[0].textHtml, /<span class="spoiler">spoiler<\/span>/);
+  assert.match(parsed.posts[0].textHtml, /target="_blank"/);
+});
+
+test('channel API serves tg-spoiler posts and stays up', async () => {
+  const fixture = page(`
+    <div class="tgme_widget_message_wrap">
+      <div class="tgme_widget_message" data-post="demo/7">
+        <time datetime="2026-12-31T10:00:00+00:00"></time>
+        <div class="tgme_widget_message_text">Before <tg-spoiler>hidden</tg-spoiler> after</div>
+      </div>
+    </div>
+  `);
+  const mod = await import(`../server/index.js?spoiler-route=${Date.now()}`);
+  const server = await new Promise((resolve) => {
+    const listening = mod.app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://t.me/s/demo')) {
+      return new Response(fixture, { status: 200, headers: { 'content-type': 'text/html' } });
+    }
+    return realFetch(url, options);
+  };
+  try {
+    const response = await realFetch(`${base}/api/channel/demo`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.posts[0].text, 'Before hidden after');
+    assert.match(body.posts[0].textHtml, /<span class="spoiler">hidden<\/span>/);
+    const health = await realFetch(`${base}/api/health`);
+    assert.equal(health.status, 200);
+  } finally {
+    globalThis.fetch = realFetch;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('parseChannelPage reads an older cursor from a href or previous-page link', () => {
   const fromHref = page('<a href="/s/demo?before=130176" class="tme_messages_more js-messages_more"></a>');
   assert.equal(parseChannelPage(fromHref, 'demo').nextBefore, '130176');
