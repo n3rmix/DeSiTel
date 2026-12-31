@@ -1,11 +1,11 @@
 import {
   initPersistence, publicInfo, freshState, normalizeState, saveState, clearStoredState, STARTER_CHANNELS,
-} from './store.js?v=6';
-import { fetchChannelPage, fetchForwardCredit } from './api.js?v=6';
-import * as U from './utils.js?v=6';
-import * as I from './insights.js?v=6';
-import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=6';
-import { toCsv, downloadTextFile } from './csv.js?v=6';
+} from './store.js?v=7';
+import { fetchChannelPage, fetchForwardCredit } from './api.js?v=7';
+import * as U from './utils.js?v=7';
+import * as I from './insights.js?v=7';
+import { icon, VIEW_ICONS, VIEW_LABELS } from './icons.js?v=7';
+import { toCsv, downloadTextFile } from './csv.js?v=7';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -22,6 +22,9 @@ const LOOKBACKS = [
 const PAGE_CAPS = { 1: 3, 3: 6, 7: 16, 30: 24, 0: 24 };
 const MAX_PAGE_CAP = Math.max(...Object.values(PAGE_CAPS));
 const MAX_LOOKBACK_LABEL = `${MAX_PAGE_CAP} pages (up to ${MAX_PAGE_CAP * 20} posts) per channel`;
+function pageCapFor(lookback) {
+  return PAGE_CAPS[lookback] ?? MAX_PAGE_CAP;
+}
 const POPULAR_LIMIT = 24;
 const RANDOM_LIMIT = 18;
 const ENRICH_BATCH = 36;
@@ -408,16 +411,72 @@ function pageHead({ eyebrow, title, sub, actions = '' }) {
 /* Fetch panel and Feed                                                */
 /* ------------------------------------------------------------------ */
 
+function activeFetchEntries(fetchState) {
+  return fetchState?.active instanceof Map ? [...fetchState.active.entries()] : [];
+}
+
+function pageProgressLabel(entry) {
+  if (!entry?.pages) return 'Starting page 1';
+  return `Page ${Math.min(entry.pages, entry.maxPages)} of ${entry.maxPages}`;
+}
+
+function channelProgressPercent(entry) {
+  if (!entry?.maxPages || !entry.pages) return 0;
+  return Math.min(100, Math.round((Math.min(entry.pages, entry.maxPages) / entry.maxPages) * 100));
+}
+
 function progressPercent(fetchState) {
   if (!fetchState || !fetchState.total) return 4;
-  return Math.max(4, Math.round((fetchState.done / fetchState.total) * 100));
+  const partial = activeFetchEntries(fetchState).reduce((sum, [, entry]) => sum + (channelProgressPercent(entry) / 100), 0);
+  return Math.max(4, Math.min(100, Math.round(((fetchState.done + partial) / fetchState.total) * 100)));
 }
 
 function progressText(fetchState) {
-  if (!fetchState) return 'Starting fetch';
-  const active = [...(fetchState.active || [])];
-  if (active.length) return `Reading ${active.map((handle) => `@${handle}`).join(', ')} · ${fetchState.done} of ${fetchState.total} done`;
+  if (!fetchState || !fetchState.total) return 'Starting fetch';
+  const active = activeFetchEntries(fetchState);
+  if (active.length === 1) return `Reading @${active[0][0]} · ${fetchState.done} of ${fetchState.total} done`;
+  if (active.length > 1) return `Reading ${active.length} channels · ${fetchState.done} of ${fetchState.total} done`;
   return fetchState.done ? `${fetchState.done} of ${fetchState.total} channels done` : 'Starting fetch';
+}
+
+function renderActiveFetchProgress(fetchState) {
+  const active = activeFetchEntries(fetchState);
+  return `<div class="fetch-active" id="fetchProgressActive" ${active.length ? '' : 'hidden'}>${active.map(([handle, entry]) => `<div class="fetch-channel-progress" data-fetch-channel="${attr(String(handle).toLowerCase())}">
+      <div class="fetch-channel-head"><span class="fetch-channel-name">@${esc(handle)}</span><span class="fetch-channel-meta">${esc(pageProgressLabel(entry))}</span></div>
+      <div class="fetch-channel-track" aria-hidden="true"><span style="width:${channelProgressPercent(entry)}%"></span></div>
+    </div>`).join('')}</div>`;
+}
+
+function syncFetchProgressRows(fetchState) {
+  const wrap = document.getElementById('fetchProgressActive');
+  if (!wrap) return;
+  const active = activeFetchEntries(fetchState);
+  wrap.hidden = active.length === 0;
+  if (!active.length) {
+    wrap.replaceChildren();
+    return;
+  }
+  const seen = new Set();
+  for (const [handle, entry] of active) {
+    const key = String(handle).toLowerCase();
+    seen.add(key);
+    let row = [...wrap.children].find((child) => child.dataset.fetchChannel === key);
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'fetch-channel-progress';
+      row.dataset.fetchChannel = key;
+      row.innerHTML = `<div class="fetch-channel-head"><span class="fetch-channel-name">@${esc(handle)}</span><span class="fetch-channel-meta"></span></div>
+      <div class="fetch-channel-track" aria-hidden="true"><span></span></div>`;
+      wrap.appendChild(row);
+    }
+    const meta = row.querySelector('.fetch-channel-meta');
+    if (meta) meta.textContent = pageProgressLabel(entry);
+    const fill = row.querySelector('.fetch-channel-track > span');
+    if (fill) fill.style.width = `${channelProgressPercent(entry)}%`;
+  }
+  for (const row of [...wrap.children]) {
+    if (!seen.has(row.dataset.fetchChannel)) row.remove();
+  }
 }
 
 function updateFetchProgressDom() {
@@ -429,6 +488,7 @@ function updateFetchProgressDom() {
   if (bar) bar.style.width = `${progressPercent(fs)}%`;
   const newEl = document.getElementById('fetchProgressNew');
   if (newEl) newEl.textContent = fs.newCount ? `${plural(fs.newCount, 'new post')} found` : '';
+  syncFetchProgressRows(fs);
 }
 
 function renderFetchErrors(list) {
@@ -484,9 +544,10 @@ function renderFetchPanel(list) {
         </button>
       </div>
     </div>
-    ${fetching && fs ? `<div class="fetch-progress" role="status" aria-live="polite">
+    ${fetching && fs ? `<div class="fetch-progress" role="status" aria-live="polite" aria-atomic="false">
       <div class="progress-copy"><span id="fetchProgressText">${esc(progressText(fs))}</span><span id="fetchProgressNew">${fs.newCount ? `${plural(fs.newCount, 'new post')} found` : ''}</span></div>
-      <div class="progress-track"><span id="fetchProgressBar" class="progress-bar" style="width:${progressPercent(fs)}%"></span></div>
+      <div class="progress-track" aria-hidden="true"><span id="fetchProgressBar" class="progress-bar" style="width:${progressPercent(fs)}%"></span></div>
+      ${renderActiveFetchProgress(fs)}
     </div>` : ''}
     ${fetching ? '' : renderFetchErrors(list)}
     ${lastLine}
@@ -1287,7 +1348,7 @@ function goToFetch() {
 /* ------------------------------------------------------------------ */
 
 async function fetchChannelPages(handle, lookback, startedAt) {
-  const maxPages = PAGE_CAPS[lookback] ?? MAX_PAGE_CAP;
+  const maxPages = pageCapFor(lookback);
   const cutoff = lookback ? startedAt - lookback * 24 * 60 * 60 * 1000 : null;
   let before = null;
   let pages = 0;
@@ -1333,6 +1394,10 @@ async function fetchChannelPages(handle, lookback, startedAt) {
         if (runtime.fetchState) runtime.fetchState.newCount += 1;
       }
     }
+    if (runtime.fetchState) {
+      runtime.fetchState.active.set(handle, { pages, maxPages });
+      if (state.ui.view === 'feed') updateFetchProgressDom();
+    }
     nextBefore = data.nextBefore || null;
     if (!pagePosts.length || !nextBefore) break;
     if (cutoff && pageOldest < cutoff) break;
@@ -1377,7 +1442,7 @@ async function getNewPosts() {
   const lookback = Number(state.ui.lookback);
   const startedAt = Date.now();
   runtime.fetching = true;
-  runtime.fetchState = { total: handles.length, done: 0, active: new Set(), newCount: 0 };
+  runtime.fetchState = { total: handles.length, done: 0, active: new Map(), newCount: 0 };
   await persistNow();
   renderApp();
 
@@ -1390,7 +1455,7 @@ async function getNewPosts() {
       nextIndex += 1;
       if (index >= handles.length) return;
       const handle = handles[index];
-      runtime.fetchState.active.add(handle);
+      runtime.fetchState.active.set(handle, { pages: 0, maxPages: pageCapFor(lookback) });
       if (state.ui.view === 'feed') updateFetchProgressDom();
       try {
         const result = await fetchChannelPages(handle, lookback, startedAt);
@@ -1712,7 +1777,7 @@ function showModalError(message) {
 function openAboutModal() {
   const lookbackRows = LOOKBACKS.map((item) => {
     const value = item.value;
-    const cap = PAGE_CAPS[value];
+    const cap = pageCapFor(value);
     return `<li><strong>${item.label}:</strong> up to ${plural(cap, 'page')} per channel${value ? '' : ' (everything Telegram exposes in the public preview)'}.</li>`;
   }).join('');
   openModal({

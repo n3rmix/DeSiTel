@@ -1159,6 +1159,22 @@ button:disabled {
   display: none;
 }
 
+.fetch-progress .progress-copy {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.fetch-progress #fetchProgressText {
+  min-width: 0;
+}
+
+.fetch-progress #fetchProgressNew {
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
 .progress-track {
   display: block;
   height: 5px;
@@ -1172,6 +1188,68 @@ button:disabled {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.fetch-active {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(178px, 1fr));
+  gap: 9px 16px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(14, 61, 138, 0.13);
+}
+
+.fetch-active[hidden] {
+  display: none;
+}
+
+.fetch-channel-progress {
+  min-width: 0;
+}
+
+.fetch-channel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--accent-ink);
+}
+
+.fetch-channel-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fetch-channel-meta {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.78;
+}
+
+.fetch-channel-track {
+  display: block;
+  height: 3px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: rgba(14, 61, 138, 0.12);
+  overflow: hidden;
+}
+
+.fetch-channel-track > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  opacity: 0.72;
   transition: width 0.25s ease;
 }
 
